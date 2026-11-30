@@ -50,6 +50,7 @@ in the Supabase table editor.
 | GET    | `/api/admin/events` | `{ events }` waiting for review; admins only                 |
 | POST   | `/api/admin/events/:id/approve` | `{ event }`; admins only                         |
 | POST   | `/api/admin/events/:id/reject`  | `{ event }`; admins only                         |
+| GET    | `/api/admin/users`  | `{ users }` newest first; admins only               |
 
 `/api/events` query parameters (Home page):
 
@@ -119,6 +120,11 @@ a user whose `users.role` is `admin`: 401 if not logged in, 403 otherwise.
   Both return `{ request: { id, status, rejectionReason, reviewedAt } }`, with
   404 for an unknown id and 409 if the request was already reviewed. Each review
   runs as one database function, so it fully happens or doesn't happen at all.
+
+the users list takes ?role=attendee, organizer, admin or all and returns each
+users id, name, email, role, organizerStatus and joinedAt, newest first. an
+unknown role returns 400. it reads the join date through the list_admin_users
+database function so run ../supabase/migrations/20261130_admin_users.sql first.
 
 ### Event photos
 
