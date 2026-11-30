@@ -27,7 +27,7 @@ const ok = (data: unknown): QueryResult => ({ data, error: null });
 const failed = (message: string): QueryResult => ({ data: null, error: { message } });
 const eventRow = {
   id: 7, title: 'Hack Night', description: null, location: null, start_time: '2026-12-01T00:00:00Z', end_time: null,
-  price_cents: 0, ages: null, accessibility: null, transportation: null, image_url: null,
+  price_cents: 0, ages: null, accessibility: null, transportation: null, image_url: null, registration_url: null, external_source_url: null,
   external_organizer_name: 'Hack Club', organizer_profiles: null, approval_status: 'pending',
 };
 

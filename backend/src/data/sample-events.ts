@@ -22,6 +22,7 @@ export const sampleEvents: Event[] = [
     accessibility: 'Wheelchair accessible',
     transportation: 'Bus / Walk / Parking',
     imageUrl: null,
+    registrationUrl: null,
   },
   {
     id: '2',
@@ -37,6 +38,7 @@ export const sampleEvents: Event[] = [
     accessibility: 'Wheelchair accessible',
     transportation: 'Bus / Walk',
     imageUrl: null,
+    registrationUrl: null,
   },
   {
     id: '3',
@@ -52,5 +54,6 @@ export const sampleEvents: Event[] = [
     accessibility: null,
     transportation: 'Walk / Bus',
     imageUrl: null,
+    registrationUrl: null,
   },
 ];

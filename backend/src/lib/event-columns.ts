@@ -3,6 +3,7 @@ import type { toEvent } from '@/lib/events';
 export const EVENT_COLUMNS = `
   id, title, description, location, start_time, end_time, price_cents, ages,
   accessibility, transportation, image_url, external_organizer_name,
+  registration_url, external_source_url,
   organizer_profiles ( organization_name, verification_status )
 `;
 

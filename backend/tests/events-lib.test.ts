@@ -27,6 +27,8 @@ const row = {
   transportation: 'Walk / Bus',
   image_url: null,
   external_organizer_name: 'Hack Club (external)',
+  registration_url: null,
+  external_source_url: null,
   organizer_profiles: { organization_name: 'Hack Club', verification_status: 'approved' },
 };
 
@@ -127,6 +129,7 @@ describe('toEvent', () => {
       accessibility: null,
       transportation: 'Walk / Bus',
       imageUrl: null,
+      registrationUrl: null,
     });
   });
 
@@ -245,6 +248,7 @@ describe('matchesQuery (sample data)', () => {
     accessibility: 'Wheelchair accessible',
     transportation: null,
     imageUrl: null,
+    registrationUrl: null,
   };
   const at = (startsAt: string | null) => ({ ...base, startsAt });
   const filters = (...f: Array<'today' | 'week' | 'free' | 'accessible'>) => ({ q: '', filters: f });
