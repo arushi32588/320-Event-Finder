@@ -112,7 +112,7 @@ describe('PATCH /api/me/profile', () => {
   const patch = (body: unknown) => patchProfile(new Request(url('/api/me/profile'), { method: 'PATCH', body: JSON.stringify(body) }));
 
   it('updates the name, trimmed, and returns the profile', async () => {
-    const calls = signIn({ users: [ok(null), ok({ name: 'New Name', email: 'a@umass.edu', role: 'attendee', date_of_birth: null })], organizer_profiles: [ok(null)] });
+    const calls = signIn({ users: [ok([{ id: 'user-1' }]), ok({ name: 'New Name', email: 'a@umass.edu', role: 'attendee', date_of_birth: null })], organizer_profiles: [ok(null)] });
     const res = await patch({ name: '  New Name ' });
     expect(res.status).toBe(200);
     expect((await res.json()).profile.name).toBe('New Name');
