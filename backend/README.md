@@ -50,6 +50,10 @@ in the Supabase table editor.
 | GET    | `/api/admin/events` | `{ events }` waiting for review; admins only                 |
 | POST   | `/api/admin/events/:id/approve` | `{ event }`; admins only                         |
 | POST   | `/api/admin/events/:id/reject`  | `{ event }`; admins only                         |
+| POST   | `/api/reports` | Body `{ eventId, category, details? }` (category: spam, inappropriate, misinformation, other); `201 { report }`; 409 if you already have a pending report for the event |
+| GET    | `/api/admin/user-reports` | `{ reports }` with event and reporter; `?status=pending` (default), `resolved`, `dismissed`, `all`; admins only |
+| POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
+| POST   | `/api/admin/user-reports/:id/dismiss` | `{ report }`; admins only (409 if already reviewed) |
 
 `/api/events` query parameters (Home page):
 
