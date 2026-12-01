@@ -21,7 +21,7 @@ const row = {
   ages: null,
   accessibility: null,
   transportation: null,
-  image_url: null,
+  image_url: null, registration_url: null, external_source_url: null,
   external_organizer_name: 'Hack Club',
   organizer_profiles: null,
 };

@@ -16,6 +16,9 @@ export type Event = {
   accessibility: string | null;
   transportation: string | null;
   imageUrl: string | null;
+  // Where to register or pay: the organizer's link, or for an imported event
+  // its page at the original source. Never processed here, only linked to.
+  registrationUrl: string | null;
 };
 
 // The Home page's filter chips. Several can be active at once (all must match).
@@ -91,6 +94,7 @@ function zoneOffset(instant: number): number {
 const EVENT_COLUMNS = `
   id, title, description, location, start_time, end_time, price_cents, ages,
   accessibility, transportation, image_url, external_organizer_name,
+  registration_url, external_source_url,
   organizer_profiles ( organization_name, verification_status )
 `;
 
@@ -107,6 +111,8 @@ type EventRow = {
   transportation: string | null;
   image_url: string | null;
   external_organizer_name: string | null;
+  registration_url: string | null;
+  external_source_url: string | null;
   organizer_profiles: { organization_name: string | null; verification_status: string } | null;
 };
 
@@ -131,6 +137,7 @@ export function toEvent(row: EventRow): Event {
     accessibility: row.accessibility,
     transportation: row.transportation,
     imageUrl: row.image_url,
+    registrationUrl: row.registration_url ?? row.external_source_url,
   };
 }
 
