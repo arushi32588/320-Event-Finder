@@ -75,6 +75,18 @@ Invalid input returns 400 `{ error, fields }`, with one message per field.
 The profile has `id`, `email`, `name`, `dateOfBirth`, `role`,
 `organizerStatus` (`none`, `pending`, `approved` or `rejected`) and
 `organizationName`. Send the login token as `Authorization: Bearer <token>`.
+If the user's `users` row is missing, the profile falls back to the name and
+date of birth given at signup.
+
+- Every logged-in endpoint returns 401 `{ error: 'Please log in to continue.' }`
+  for a missing, malformed, expired or forged token, and 500 (not 401) if
+  Supabase Auth itself is down, so the frontend doesn't log people out.
+- `PATCH /api/me/profile` only accepts `name` (1-255 characters, no line
+  breaks). Any other field, like `role` or `email`, is a 400 naming it. 404 if
+  the user's `users` row is missing, instead of a 200 that saved nothing.
+- `POST /api/auth/refresh` returns 401 only when the refresh token is refused.
+  If Supabase Auth is unreachable it returns 503, and the frontend keeps the
+  login so a later request can renew it.
 
 ### Organization verification request
 

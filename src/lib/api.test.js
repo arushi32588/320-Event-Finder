@@ -80,6 +80,32 @@ describe('expired logins', () => {
     expect(ended).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['the server is down', () => fail(503, 'Could not renew your login right now.')],
+    ['the gateway fails', () => fail(502, 'Bad gateway')],
+  ])('keeps the login when renewal fails because %s', async (_label, refreshReply) => {
+    setSession({ accessToken: 'old', refreshToken: 'r1' }, false);
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    mockApi({ 'GET /api/x': fail(401, 'Please log in to continue.'), 'POST /api/auth/refresh': refreshReply() });
+    await expect(api('/api/x')).rejects.toMatchObject({ message: expect.stringContaining("Couldn't renew your login") });
+    expect(getSession()).toEqual({ accessToken: 'old', refreshToken: 'r1' });
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('keeps the login when offline during renewal', async () => {
+    setSession({ accessToken: 'old', refreshToken: 'r1' }, false);
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    vi.stubGlobal('fetch', vi.fn(async (path) => {
+      if (path === '/api/auth/refresh') throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({ error: 'Please log in to continue.' }), { status: 401 });
+    }));
+    await expect(api('/api/x')).rejects.toMatchObject({ status: 0 });
+    expect(getSession()).toEqual({ accessToken: 'old', refreshToken: 'r1' });
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('does not try to renew when logged out', async () => {
     const { calls } = mockApi({ 'GET /api/x': fail(401, 'Please log in to continue.') });
     await expect(api('/api/x')).rejects.toMatchObject({ status: 401 });

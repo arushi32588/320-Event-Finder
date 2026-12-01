@@ -88,6 +88,11 @@ function refreshSession() {
     if (!session?.refreshToken) return null;
     const remember = isRemembered();
     const response = await send('/api/auth/refresh', { method: 'POST', body: { refreshToken: session.refreshToken } });
+    // The server couldn't renew right now (send() also throws when offline):
+    // keep the login so a later request can renew it.
+    if (response.status >= 500) {
+      throw new ApiError("Couldn't renew your login right now. Please try again in a moment.", response.status);
+    }
     if (!response.ok) return null;
     const data = await readBody(response);
     if (!data?.session) return null;
@@ -104,7 +109,9 @@ export async function api(path, options = {}) {
   let response = await send(path, { ...options, token: session?.accessToken });
 
   if (response.status === 401 && session?.refreshToken) {
-    const renewed = await refreshSession().catch(() => null);
+    // Only a refused renewal (expired or revoked) ends the login; an outage
+    // throws here and leaves it in place.
+    const renewed = await refreshSession();
     if (renewed) {
       response = await send(path, { ...options, token: renewed.accessToken });
     } else {
