@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import EventMap from "../components/EventMap.jsx";
 import EventPoster from "../components/EventPoster.jsx";
 import EventReviews from "../components/EventReviews.jsx";
 import RegistrationLink from "../components/RegistrationLink.jsx";
@@ -246,7 +247,7 @@ function EventDetailsContent({ event }) {
             )}
           </div>
           <RegistrationLink url={event.registrationUrl} price={event.price} />
-          <div className="ed-card ed-map">Map coming soon</div>
+          <EventMap location={event.location} />
         </aside>
       </div>
     </div>

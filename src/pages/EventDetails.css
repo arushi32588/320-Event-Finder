@@ -133,19 +133,6 @@
   font-weight: 600;
 }
 
-.ed-map {
-  display: grid;
-  place-items: center;
-  height: 170px;
-  background-color: var(--paper-deep);
-  background-image:
-    linear-gradient(rgba(27, 22, 18, 0.1) 2px, transparent 2px),
-    linear-gradient(90deg, rgba(27, 22, 18, 0.1) 2px, transparent 2px);
-  background-size: 34px 34px;
-  font-family: var(--font-display);
-  font-weight: 700;
-}
-
 @media (max-width: 860px) {
   .ed-columns {
     grid-template-columns: 1fr;
