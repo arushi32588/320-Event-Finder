@@ -44,6 +44,7 @@ in the Supabase table editor.
 | GET    | `/api/events/:id/images` | `{ images }` (gallery photos, oldest first)         |
 | POST   | `/api/me/events/:id/images` | 201 `{ image }`; 409 if the event has 6 photos   |
 | DELETE | `/api/me/events/:id/images/:imageId` | 204 after removing the photo            |
+| GET    | `/api/organizer/profile` | `{ organization, upcomingEvents, pastEvents, submittedEvents }`; verified organizers only (403 with `verificationStatus` otherwise) |
 | GET    | `/api/admin/verification-requests` | `{ requests }`; admins only                  |
 | POST   | `/api/admin/verification-requests/:id/approve` | `{ request }`; admins only       |
 | POST   | `/api/admin/verification-requests/:id/reject`  | `{ request }`; admins only       |
@@ -107,6 +108,37 @@ latest request, or `{ request: null }` if they never applied. A request is
 `{ id, organizationName, description, address, website, contactEmail,
 documentUrl, status, rejectionReason, submittedAt, reviewedAt }`, where
 `status` is `pending`, `approved` or `rejected`.
+
+### Organization Profile
+
+`GET /api/organizer/profile` is the verified organizer's view of their own
+organization. It returns:
+
+```json
+{
+  "organization": {
+    "id": "12", "name": "Hack Club", "description": "...", "address": "...",
+    "website": "https://...", "contactEmail": "...",
+    "verificationStatus": "approved", "verifiedAt": "2026-11-03T15:00:00Z"
+  },
+  "upcomingEvents": [],
+  "pastEvents": [],
+  "submittedEvents": []
+}
+```
+
+- `upcomingEvents` and `pastEvents` are the organization's published events
+  (linked to its organizer profile, or submitted by this user before they were
+  verified), in the same shape as `/api/events`. An event moves to past once it
+  ends, or once it starts if it has no end time. Upcoming is soonest first,
+  past is most recent first, and undated events stay at the end of upcoming.
+- `submittedEvents` is everything the user submitted, with `status`
+  (`pending`, `approved` or `rejected`), like `/api/me/events`.
+- Organization details come from the approved verification request. If there
+  isn't one (an organizer set up by hand), those fields are `null`.
+- 401 if not logged in. 403 `{ error, verificationStatus }` for anyone who
+  isn't a verified organizer, with `verificationStatus` `none` (never applied),
+  `pending` or `rejected`, so the page can say which.
 
 ### Admin Dashboard
 
