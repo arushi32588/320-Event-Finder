@@ -1,0 +1,172 @@
+.er-section {
+  margin-top: 36px;
+}
+
+.er-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 28px;
+}
+
+.er-summary {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.er-note {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.er-stars {
+  color: var(--marigold);
+  letter-spacing: 2px;
+  -webkit-text-stroke: 1px var(--ink);
+}
+
+.er-stars-off {
+  color: transparent;
+}
+
+.er-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.er-review {
+  padding: 14px 18px;
+  background: var(--surface);
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.er-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.er-author {
+  font-weight: 700;
+}
+
+.er-date {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.er-comment {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+.er-form {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  padding: 18px 20px;
+  background: var(--paper-deep);
+  border: var(--line);
+  border-radius: var(--radius);
+}
+
+.er-form-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.er-rating {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.er-rating legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.er-star {
+  position: relative;
+  color: var(--surface);
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+.er-star-on {
+  color: var(--marigold);
+}
+
+.er-star input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.er-star:focus-within {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.er-comment-label {
+  font-weight: 600;
+}
+
+.er-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.er-submit {
+  justify-self: start;
+  padding: 10px 20px;
+  background: var(--accent);
+  border: var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.er-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.er-thanks {
+  margin: 0;
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.er-login {
+  margin: 0;
+}
+
+.er-login a {
+  color: var(--accent);
+  font-weight: 700;
+}
