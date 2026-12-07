@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import Layout from '../components/Layout.jsx';
@@ -94,6 +94,50 @@ describe('Submit event form', () => {
     await user.click(await screen.findByRole('button', { name: 'Submit Event' }));
     expect(await screen.findByText('Event name is required.')).toBeInTheDocument();
     expect(screen.getByLabelText(/Event Name/)).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('Submit event form: registration link', () => {
+  const show = () => renderPage(<RequireAuth><SubmitEvent /></RequireAuth>);
+  const created = { event: { id: '9', title: 'My Party', status: 'pending' } };
+
+  async function fillRequired(user) {
+    await user.type(await screen.findByLabelText(/Event Name/), 'My Party');
+    await user.type(screen.getByLabelText(/Starts/), '2099-01-02T18:30');
+  }
+
+  it('sends the registration link with the event', async () => {
+    const { callsTo } = mockApi({ ...loggedInRoutes(), 'POST /api/me/events': created });
+    const user = userEvent.setup();
+    show();
+    await fillRequired(user);
+    await user.type(screen.getByLabelText('Registration / Payment Link'), ' https://tickets.example.org/party ');
+    await user.click(screen.getByRole('button', { name: 'Submit Event' }));
+    expect(await screen.findByRole('heading', { name: 'Event submitted!' })).toBeInTheDocument();
+    expect(callsTo('POST', '/api/me/events')[0].body.registrationUrl).toBe('https://tickets.example.org/party');
+  });
+
+  it('leaves the link out when it is blank', async () => {
+    const { callsTo } = mockApi({ ...loggedInRoutes(), 'POST /api/me/events': created });
+    const user = userEvent.setup();
+    show();
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Submit Event' }));
+    await screen.findByRole('heading', { name: 'Event submitted!' });
+    expect(callsTo('POST', '/api/me/events')[0].body).not.toHaveProperty('registrationUrl');
+  });
+
+  it('refuses a link that is not a web address without calling the backend', async () => {
+    const { callsTo } = mockApi({ ...loggedInRoutes(), 'POST /api/me/events': created });
+    const user = userEvent.setup();
+    show();
+    await fillRequired(user);
+    const field = screen.getByLabelText('Registration / Payment Link');
+    await user.type(field, 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: 'Submit Event' }));
+    expect(await screen.findByText('Link must start with http:// or https://.')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo('POST', '/api/me/events')).toHaveLength(0);
   });
 });
 
@@ -253,5 +297,38 @@ describe('Navigation bar', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search events' }), 'jazz night{Enter}');
     expect(await screen.findByRole('heading', { name: 'Home page' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search events' })).toHaveValue('jazz night');
+  });
+});
+
+// Added in the follow-up testing pass: the other two ways to pick a photo.
+describe('Cover photo picker: drag and drop, and Replace', () => {
+  const show = () => renderPage(<RequireAuth><SubmitEvent /></RequireAuth>);
+  const photo = (name) => new File(['x'], name, { type: 'image/png' });
+
+  beforeEach(resetMockImages);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('previews a photo dropped onto the drop zone', async () => {
+    mockApi(loggedInRoutes());
+    show();
+    const zone = (await screen.findByText(/Drop a photo here/)).closest('label');
+    // userEvent can't drag files, so fire the drop event directly.
+    fireEvent.drop(zone, { dataTransfer: { files: [photo('dropped.png')] } });
+    expect(screen.getByText('dropped.png')).toBeInTheDocument();
+    expect(document.querySelector('.cp-preview img')).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+  });
+
+  it('Replace opens the file chooser and swaps in the new photo', async () => {
+    mockApi(loggedInRoutes());
+    const user = userEvent.setup();
+    show();
+    const input = await screen.findByLabelText(/Cover photo/);
+    await user.upload(input, photo('first.png'));
+    const openChooser = vi.spyOn(input, 'click');
+    await user.click(screen.getByRole('button', { name: 'Replace' }));
+    expect(openChooser).toHaveBeenCalled();
+    await user.upload(input, photo('second.png'));
+    expect(screen.getByText('second.png')).toBeInTheDocument();
+    expect(screen.queryByText('first.png')).not.toBeInTheDocument();
   });
 });

@@ -40,12 +40,20 @@ in the Supabase table editor.
 | PATCH  | `/api/me/profile`   | `{ profile }` after updating `{ name }`                      |
 | GET    | `/api/me/rsvps`     | `{ events }` the user is going to                            |
 | GET, PUT, DELETE | `/api/events/:id/rsvp` | `{ going }`; PUT RSVPs, DELETE cancels      |
+| PUT, DELETE | `/api/me/events/:id/image` | `{ imageUrl }`; PUT uploads, DELETE removes the photo |
+| GET    | `/api/events/:id/images` | `{ images }` (gallery photos, oldest first)         |
+| POST   | `/api/me/events/:id/images` | 201 `{ image }`; 409 if the event has 6 photos   |
+| DELETE | `/api/me/events/:id/images/:imageId` | 204 after removing the photo            |
 | GET    | `/api/admin/verification-requests` | `{ requests }`; admins only                  |
 | POST   | `/api/admin/verification-requests/:id/approve` | `{ request }`; admins only       |
 | POST   | `/api/admin/verification-requests/:id/reject`  | `{ request }`; admins only       |
 | GET    | `/api/admin/events` | `{ events }` waiting for review; admins only                 |
 | POST   | `/api/admin/events/:id/approve` | `{ event }`; admins only                         |
 | POST   | `/api/admin/events/:id/reject`  | `{ event }`; admins only                         |
+| POST   | `/api/reports` | Body `{ eventId, category, details? }` (category: spam, inappropriate, misinformation, other); `201 { report }`; 409 if you already have a pending report for the event |
+| GET    | `/api/admin/user-reports` | `{ reports }` with event and reporter; `?status=pending` (default), `resolved`, `dismissed`, `all`; admins only |
+| POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
+| POST   | `/api/admin/user-reports/:id/dismiss` | `{ report }`; admins only (409 if already reviewed) |
 
 `/api/events` query parameters (Home page):
 
@@ -116,6 +124,40 @@ a user whose `users.role` is `admin`: 401 if not logged in, 403 otherwise.
   404 for an unknown id and 409 if the request was already reviewed. Each review
   runs as one database function, so it fully happens or doesn't happen at all.
 
+### Withdrawing and importing events
+
+`DELETE /api/me/events/:id` lets you withdraw an event you submitted, as long as
+it is still pending or rejected. It returns `{ withdrawn: true }`, 400 for a bad
+id, 404 if it isn't yours or doesn't exist, and 409 once it's approved. Its
+uploaded photos are removed from storage too.
+
+`POST /api/admin/events/import` (admins only) takes `{ events: [...] }`, up to
+100 at a time. Each event uses the usual submission fields plus `sourceUrl`
+(required) and `sourceName`. Events are saved as pending and matched by
+`sourceUrl`, so importing the same link twice does nothing. The reply is
+`{ created, duplicates, invalid }`, where each skipped item lists its index.
+This needs `../supabase/migrations/20261121_event_withdraw_and_import.sql`.
+
+### Event photos
+
+`PUT /api/me/events/:id/image` takes a multipart form with the photo in the
+`image` field. It must be a JPEG, PNG or WebP image of 5 MB or less. The photo
+goes into the `event-images` storage bucket and its link is saved as the
+event's `imageUrl`, replacing and deleting any earlier photo. `DELETE` clears
+it and returns `{ imageUrl: null }`. Both need `Authorization: Bearer <token>`:
+400 for a bad file, 401 if not logged in, 403 if you didn't submit the event,
+404 if it doesn't exist. Run `../supabase/migrations/20261115_event_images.sql`
+first to create the bucket.
+
+Besides the cover photo, an event can have up to 6 gallery photos. `POST
+/api/me/events/:id/images` takes the same `image` upload and returns
+`{ image: { id, url } }`, with 409 once the event has 6. `DELETE
+/api/me/events/:id/images/:imageId` removes one. Both follow the same rules as
+the cover photo. `GET /api/events/:id/images` lists them as `{ images }` for
+anyone who can see the event. Run
+`../supabase/migrations/20261116_event_image_gallery.sql` after the bucket
+migration.
+
 Without Supabase configured, the event endpoints serve the placeholder data in
 `src/data/sample-events.ts` and the auth endpoints return 503.
 
@@ -143,6 +185,9 @@ src/
   app/api/auth/signup/route.ts  Create account
   app/api/auth/login/route.ts   Log in
   app/api/me/profile/route.ts   Profile page
+  app/api/me/events/[id]/image/route.ts  Event photo upload and removal
+  app/api/me/events/[id]/images/...      Gallery photo upload and removal
+  app/api/events/[id]/images/route.ts    Gallery photo list
   data/sample-events.ts         Placeholder events (used until Supabase is configured)
   app/api/admin/...             Admin Dashboard: list, approve, reject
   lib/events.ts                 Event type, filters, Supabase queries
@@ -151,7 +196,8 @@ src/
   lib/rsvps.ts                  RSVPs
   lib/supabase.ts               Supabase clients (null until configured)
   lib/profile.ts                Profile info and organizer status
-  lib/messages.ts               Event group chat (messages stored in lib/messages-store.ts, a mock)
+  lib/event-images.ts           Event photo checks and storage
+  lib/event-gallery.ts          Gallery photos, up to 6 per event
 tests/                          Vitest tests
 ```
 

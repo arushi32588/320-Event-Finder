@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import ImportedEvents from '../components/ImportedEvents.jsx';
+import AdminUsers from '../components/AdminUsers.jsx';
+import AdminReports from '../components/AdminReports.jsx';
+import ReviewGuidelines from '../components/ReviewGuidelines.jsx';
 import '../theme.css';
 import './AdminDashboard.css';
 
@@ -143,8 +146,6 @@ function AdminContent() {
     }
   }
 
-  const current = views.find((v) => v.id === view);
-
   return (
     <div className="ad-page">
       <h1 className="ad-title">Admin Dashboard</h1>
@@ -173,6 +174,7 @@ function AdminContent() {
             <ReviewSection
               title="Pending Organizer Requests"
               emptyText="No pending organizer requests."
+              guidelines="organizer"
               status={requestStatus}
               items={requests}
               toRow={organizerRow}
@@ -186,6 +188,7 @@ function AdminContent() {
             <ReviewSection
               title="Pending Event Approvals"
               emptyText="No pending events."
+              guidelines="event"
               status={eventStatus}
               items={events}
               toRow={eventRow}
@@ -197,23 +200,22 @@ function AdminContent() {
 
           {view === 'imported' && <ImportedEvents />}
 
-          {(view === 'users' || view === 'reports') && (
-            <section className="ad-section">
-              <h2 className="ad-section-title">{current.label}</h2>
-              <p className="ad-empty">Coming soon.</p>
-            </section>
-          )}
+          {view === 'users' && <AdminUsers />}
+
+          {view === 'reports' && <AdminReports />}
         </div>
       </div>
     </div>
   );
 }
 
-function ReviewSection({ title, emptyText, status, items, toRow, expanded, onToggle, onDecide }) {
+function ReviewSection({ title, emptyText, guidelines, status, items, toRow, expanded, onToggle, onDecide }) {
   return (
     <section className="ad-section">
       <h2 className="ad-section-title">{title}</h2>
       <p className="ad-status" role="status">{status}</p>
+      {/* Shown even when the list is empty, so admins can read it any time. */}
+      <ReviewGuidelines kind={guidelines} />
 
       {items.length === 0 ? (
         <p className="ad-empty">{emptyText}</p>
