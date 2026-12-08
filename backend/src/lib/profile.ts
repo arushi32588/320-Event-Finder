@@ -34,14 +34,25 @@ export async function getProfile(supabase: SupabaseClient, user: User): Promise<
 
 export const MAX_NAME_LENGTH = 255;
 
+// The fields PATCH /api/me/profile accepts. Email and role belong to the
+// account itself (the database refuses changes to them anyway), so a request
+// trying to change them gets a clear 400 instead of a 200 that changed nothing.
+export const EDITABLE_PROFILE_FIELDS = ['name'] as const;
+
 export function validateName(value: unknown): { name: string } | { error: string } {
+  if (value !== undefined && value !== null && typeof value !== 'string') return { error: 'Name must be text.' };
   const name = typeof value === 'string' ? value.trim() : '';
   if (!name) return { error: 'Name is required.' };
   if (name.length > MAX_NAME_LENGTH) return { error: `Name must be ${MAX_NAME_LENGTH} characters or fewer.` };
+  // Tabs, newlines and other control characters would break how names display.
+  if (/\p{Cc}/u.test(name)) return { error: 'Name cannot contain line breaks or control characters.' };
   return { name };
 }
 
-export async function updateName(supabase: SupabaseClient, userId: string, name: string): Promise<void> {
-  const { error } = await supabase.from('users').update({ name }).eq('id', userId);
+// Returns false when the user has no users row to update. Without the select,
+// that case would look like a success that saved nothing.
+export async function updateName(supabase: SupabaseClient, userId: string, name: string): Promise<boolean> {
+  const { data, error } = await supabase.from('users').update({ name }).eq('id', userId).select('id');
   if (error) throw new Error(`Failed to update name for ${userId}: ${error.message}`);
+  return Array.isArray(data) && data.length > 0;
 }
