@@ -54,6 +54,7 @@ in the Supabase table editor.
 | GET    | `/api/admin/user-reports` | `{ reports }` with event and reporter; `?status=pending` (default), `resolved`, `dismissed`, `all`; admins only |
 | POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
 | POST   | `/api/admin/user-reports/:id/dismiss` | `{ report }`; admins only (409 if already reviewed) |
+| GET    | `/api/admin/users`  | `{ users }` newest first; admins only               |
 
 `/api/events` query parameters (Home page):
 
@@ -137,6 +138,10 @@ uploaded photos are removed from storage too.
 `sourceUrl`, so importing the same link twice does nothing. The reply is
 `{ created, duplicates, invalid }`, where each skipped item lists its index.
 This needs `../supabase/migrations/20261121_event_withdraw_and_import.sql`.
+the users list takes ?role=attendee, organizer, admin or all and returns each
+users id, name, email, role, organizerStatus and joinedAt, newest first. an
+unknown role returns 400. it reads the join date through the list_admin_users
+database function so run ../supabase/migrations/20261130_admin_users.sql first.
 
 ### Event photos
 
