@@ -120,6 +120,8 @@ describe('toEvent', () => {
       title: 'Hack Night',
       description: 'Bring a project.',
       location: 'CS Building',
+      latitude: null,
+      longitude: null,
       startsAt: '2026-10-17T22:00:00+00:00',
       endsAt: '2026-10-18T02:00:00+00:00',
       organizer: 'Hack Club',
@@ -249,6 +251,8 @@ describe('matchesQuery (sample data)', () => {
     transportation: null,
     imageUrl: null,
     registrationUrl: null,
+    latitude: null,
+    longitude: null,
   };
   const at = (startsAt: string | null) => ({ ...base, startsAt });
   const filters = (...f: Array<'today' | 'week' | 'free' | 'accessible'>) => ({ q: '', filters: f });

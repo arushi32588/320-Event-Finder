@@ -22,6 +22,34 @@ const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone,
 });
 
+function EventMap({ location, latitude, longitude }) {
+  const hasCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
+  if (!location && !hasCoords) {
+    return (
+      <div className="ed-card ed-map">
+        <p className="ed-map-note">Location not available</p>
+      </div>
+    );
+  }
+  if (!hasCoords) {
+    return (
+      <div className="ed-card ed-map">
+        {location && <p className="ed-map-address">{location}</p>}
+        <p className="ed-map-note">Map unavailable for this address</p>
+      </div>
+    );
+  }
+  const pad = 0.01;
+  const bbox = `${longitude - pad},${latitude - pad},${longitude + pad},${latitude + pad}`;
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${latitude}%2C${longitude}`;
+  return (
+    <div className="ed-card ed-map ed-map-live">
+      <iframe title={location ? `Map of ${location}` : "Map of this event"} src={src} loading="lazy" />
+      {location && <p className="ed-map-address">{location}</p>}
+    </div>
+  );
+}
+
 // "Friday, Oct 16 • 7:00 PM – 9:30 PM"
 function formatWhen(startsAt, endsAt) {
   const start = new Date(startsAt);
@@ -246,7 +274,7 @@ function EventDetailsContent({ event }) {
             )}
           </div>
           <RegistrationLink url={event.registrationUrl} price={event.price} />
-          <div className="ed-card ed-map">Map coming soon</div>
+          <EventMap location={event.location} latitude={event.latitude} longitude={event.longitude} />
         </aside>
       </div>
     </div>
