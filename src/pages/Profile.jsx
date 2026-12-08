@@ -155,18 +155,38 @@ export default function Profile() {
                   aria-invalid={nameError ? "true" : undefined}
                 />
               </label>
-              <button type="submit" className="pf-btn pf-btn-primary" disabled={saving}>
+              <button
+                type="submit"
+                className="pf-btn pf-btn-primary"
+                disabled={saving}
+              >
                 Save
               </button>
-              <button type="button" className="pf-btn" onClick={() => setEditing(false)}>
+              <button
+                type="button"
+                className="pf-btn"
+                onClick={() => setEditing(false)}
+              >
                 Cancel
               </button>
             </form>
           ) : (
             <div className="pf-actions">
-              <button type="button" className="pf-btn" onClick={() => { setName(user.name ?? ""); setEditing(true); }}>
+              <button
+                type="button"
+                className="pf-btn"
+                onClick={() => {
+                  setName(user.name ?? "");
+                  setEditing(true);
+                }}
+              >
                 Edit Profile
               </button>
+              {user.organizerStatus === "approved" && (
+                <Link to={`/organizers/${user.id}`} className="pf-btn">
+                  View Organization Page
+                </Link>
+              )}
               {canApply && (
                 <Link to="/organizer/verify" className="pf-btn pf-btn-primary">
                   {isRejected ? "Apply Again" : "Become an Organizer"}
@@ -174,14 +194,26 @@ export default function Profile() {
               )}
             </div>
           )}
-          {nameError && <p className="app-error" role="alert">{nameError}</p>}
+          {nameError && (
+            <p className="app-error" role="alert">
+              {nameError}
+            </p>
+          )}
         </div>
       </section>
 
       <hr className="pf-divider" />
 
-      {error && <p className="app-error" role="alert">{error}</p>}
-      {!error && !lists && <p className="app-message" role="status">Loading…</p>}
+      {error && (
+        <p className="app-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!error && !lists && (
+        <p className="app-message" role="status">
+          Loading…
+        </p>
+      )}
 
       {lists && (
         <>
@@ -212,7 +244,9 @@ export default function Profile() {
               <EventCardGrid
                 events={lists.submitted}
                 renderExtra={(event) => (
-                  <p className="pf-card-meta">{submissionStatus[event.status]}</p>
+                  <p className="pf-card-meta">
+                    {submissionStatus[event.status]}
+                  </p>
                 )}
                 renderActions={(event) => (
                   <>
@@ -241,7 +275,11 @@ export default function Profile() {
             </>
           )}
           {/* Outside the section above, so it still shows after the last event is withdrawn. */}
-          {withdrawStatus && <p className="app-message" role="status">{withdrawStatus}</p>}
+          {withdrawStatus && (
+            <p className="app-message" role="status">
+              {withdrawStatus}
+            </p>
+          )}
           {withdrawing && (
             <WithdrawEventDialog
               event={withdrawing}
@@ -250,7 +288,10 @@ export default function Profile() {
             />
           )}
           {photoEvent && (
-            <ChangePhotoDialog event={photoEvent} onClose={() => setPhotoEvent(null)} />
+            <ChangePhotoDialog
+              event={photoEvent}
+              onClose={() => setPhotoEvent(null)}
+            />
           )}
         </>
       )}

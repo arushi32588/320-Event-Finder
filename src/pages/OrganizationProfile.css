@@ -1,0 +1,53 @@
+.op-page .op-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.op-page .op-description {
+  max-width: 720px;
+  margin: 0 0 18px;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.op-details {
+  display: grid;
+  gap: 10px;
+  max-width: 720px;
+  margin: 0;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.op-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.op-details dt {
+  min-width: 170px;
+  font-weight: 700;
+}
+
+.op-details dd {
+  margin: 0;
+}
+
+.op-details a {
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .op-details dt {
+    min-width: 0;
+    width: 100%;
+  }
+}
