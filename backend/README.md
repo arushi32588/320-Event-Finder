@@ -301,3 +301,16 @@ src/
   lib/event-gallery.ts          Gallery photos, up to 6 per event
 tests/                          Vitest tests
 ```
+
+## Event chat 
+
+Group chat only: one chat per event, conversation id = event id. Members are
+the event's organizer and anyone who RSVPed "going". Needs a login.
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /api/me/conversations` | `{ conversations }` for events you organize or RSVPed to |
+| `GET /api/conversations/:id` | `{ conversation, messages }`, oldest first; 404 if not a member |
+| `POST /api/conversations/:id/messages` | `{ body }` (1-2000 chars) -> 201 `{ message }` |
+| `POST /api/events/:id/conversations` | `{ kind: "group" }` -> `{ conversation }`; 403 if not going |
+
