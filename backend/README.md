@@ -57,6 +57,10 @@ in the Supabase table editor.
 | POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
 | POST   | `/api/admin/user-reports/:id/dismiss` | `{ report }`; admins only (409 if already reviewed) |
 | GET    | `/api/admin/users`  | `{ users }` newest first; admins only               |
+| GET    | `/api/me/conversations` | `{ conversations }` for events you organize or RSVPed going to |
+| GET    | `/api/conversations/:id` | `{ conversation, messages }` oldest first; 404 if not a member |
+| POST   | `/api/conversations/:id/messages` | `{ body }` (1–2000 chars) → 201 `{ message }` |
+| POST   | `/api/events/:id/conversations` | `{ kind: "group" }` → `{ conversation }`; 403 if not going/organizer |
 
 `/api/events` query parameters (Home page):
 
@@ -201,6 +205,26 @@ a QR code; it never handles payments. Run
 Without Supabase configured, the event endpoints serve the placeholder data in
 `src/data/sample-events.ts` and the auth endpoints return 503.
 
+### Event group chat
+
+One group chat per approved event; the conversation id is the event id. Members
+are the event's organizer and anyone whose RSVP is `going`. Login is required
+(`401` without a bearer token). Non-members get `404` on read/send so chats
+stay private; opening a chat without membership returns
+`403` with `"RSVP to join the group chat."`.
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| `GET` | `/api/me/conversations` | Chats for events you organize or RSVPed to, newest activity first |
+| `GET` | `/api/conversations/:id` | `{ conversation, messages }` with messages oldest first |
+| `POST` | `/api/conversations/:id/messages` | Body `{ body }`; empty or over 2000 chars → `400` with `fields.body` |
+| `POST` | `/api/events/:id/conversations` | Body `{ kind: "group" }` only; other kinds → `400` |
+
+Messages are stored via `send_event_message`, `event_chat_messages`, and
+`last_event_chat_messages`. Run
+`../supabase/migrations/20261201_event_group_chat.sql` after the RSVP and
+organizer-profile migrations. Tests live in `tests/messages.test.ts`.
+
 ## Tests
 
 ```sh
@@ -236,6 +260,8 @@ src/
   lib/auth.ts                   Signup/login validation and error handling
   lib/admin.ts                  Admin check, reviewing requests and events
   lib/rsvps.ts                  RSVPs
+  lib/messages.ts               Event group chat
+  lib/messages-store.ts         Chat RPCs (send / list / last message)
   lib/supabase.ts               Supabase clients (null until configured)
   lib/profile.ts                Profile info and organizer status
   lib/event-images.ts           Event photo checks and storage
