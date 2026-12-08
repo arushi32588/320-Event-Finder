@@ -81,8 +81,11 @@ storage paths in event_images.image_path.
   "week" is the next 7 days.
 
 Each event has the fields the frontend renders: `id`, `title`, `description`,
-`location`, `startsAt`, `endsAt`, `organizer`, `verified`, `price` (`'Free'`
+`location`, `latitude`, `longitude`, `startsAt`, `endsAt`, `organizer`, `verified`, `price` (`'Free'`
 or e.g. `'$12.50'`), `ages`, `accessibility`, `transportation`, `imageUrl`.
+`latitude` and `longitude` are both numbers or both null. A missing or invalid
+pair is returned as null so Event Details can show the address without a map.
+Run `../supabase/migrations/20261208_event_map_location.sql` before using the columns.
 
 Signup body: `{ name, email, dateOfBirth, password, confirmPassword,
 acceptedTerms }`. `dateOfBirth` is `MM / DD / YYYY` (as typed in the form) or

@@ -86,6 +86,25 @@ describe('EventDetails', () => {
     expect(screen.queryByText('Transportation:')).not.toBeInTheDocument();
   });
 
+  it('shows the address without a map when coordinates are missing', async () => {
+    mockApi(eventRoutes);
+    renderAt('/events/1');
+    expect(await screen.findByText('Amherst Town Common')).toBeInTheDocument();
+    expect(screen.getByText('Map unavailable for this address')).toBeInTheDocument();
+    expect(screen.queryByTitle('Map of Amherst Town Common')).not.toBeInTheDocument();
+  });
+
+  it('shows a map when the event has coordinates', async () => {
+    mockApi({
+      ...eventRoutes,
+      'GET /api/events/1': { event: { ...movieNight, latitude: 42.3732, longitude: -72.5199 } },
+    });
+    renderAt('/events/1');
+    const map = await screen.findByTitle('Map of Amherst Town Common');
+    expect(map).toHaveAttribute('src', expect.stringContaining('openstreetmap.org'));
+    expect(map.getAttribute('src')).toContain('42.3732');
+  });
+
   it('has a back link to the events list', async () => {
     mockApi(eventRoutes);
     renderAt('/events/1');
