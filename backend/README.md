@@ -44,6 +44,8 @@ in the Supabase table editor.
 | GET    | `/api/events/:id/images` | `{ images }` (gallery photos, oldest first)         |
 | POST   | `/api/me/events/:id/images` | 201 `{ image }`; 409 if the event has 6 photos   |
 | DELETE | `/api/me/events/:id/images/:imageId` | 204 after removing the photo            |
+| PUT, DELETE | `/api/me/events/:id/registration-link` | `{ registrationUrl }`; submitter only |
+| GET    | `/api/events/:id/registration-qr` | SVG QR code of the registration link        |
 | GET    | `/api/admin/verification-requests` | `{ requests }`; admins only                  |
 | POST   | `/api/admin/verification-requests/:id/approve` | `{ request }`; admins only       |
 | POST   | `/api/admin/verification-requests/:id/reject`  | `{ request }`; admins only       |
@@ -163,6 +165,27 @@ anyone who can see the event. Run
 `../supabase/migrations/20261116_event_image_gallery.sql` after the bucket
 migration.
 
+### Registration and payment links
+
+Organizers can attach a link where people register or pay (Eventbrite, a
+Google Form, a payment page). Event Finder only stores and shows the link, with
+a QR code; it never handles payments. Run
+`../supabase/migrations/20261130_event_registration_link.sql` first.
+
+- Every event has `registrationUrl`: the organizer's link, or for an imported
+  event its page at the original source, or `null`.
+- `POST /api/me/events` takes an optional `registrationUrl`.
+- `PUT /api/me/events/:id/registration-link` with `{ url }` sets or replaces it
+  (a blank `url` removes it); `DELETE` removes it. Both return
+  `{ registrationUrl }`: 401 if not logged in, 403 if you didn't submit the
+  event, 404 if it doesn't exist.
+- Links must be `http://` or `https://`, at most 2048 characters, and can't
+  contain a username or password. Anything else is a 400 with
+  `fields.registrationUrl`. The database rejects non-web links as well.
+- `GET /api/events/:id/registration-qr` returns the QR code as an SVG
+  (`image/svg+xml`), the same one the event page shows, for flyers or slides.
+  404 if the event isn't published or has no link.
+
 Without Supabase configured, the event endpoints serve the placeholder data in
 `src/data/sample-events.ts` and the auth endpoints return 503.
 
@@ -193,6 +216,8 @@ src/
   app/api/me/events/[id]/image/route.ts  Event photo upload and removal
   app/api/me/events/[id]/images/...      Gallery photo upload and removal
   app/api/events/[id]/images/route.ts    Gallery photo list
+  app/api/me/events/[id]/registration-link/route.ts  Set or remove the registration link
+  app/api/events/[id]/registration-qr/route.ts       Registration link QR code
   data/sample-events.ts         Placeholder events (used until Supabase is configured)
   app/api/admin/...             Admin Dashboard: list, approve, reject
   lib/events.ts                 Event type, filters, Supabase queries
@@ -202,6 +227,7 @@ src/
   lib/supabase.ts               Supabase clients (null until configured)
   lib/profile.ts                Profile info and organizer status
   lib/event-images.ts           Event photo checks and storage
+  lib/registration-link.ts      Registration link checks and QR codes
   lib/event-gallery.ts          Gallery photos, up to 6 per event
 tests/                          Vitest tests
 ```
