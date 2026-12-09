@@ -86,14 +86,6 @@ describe('EventDetails', () => {
     expect(screen.queryByText('Transportation:')).not.toBeInTheDocument();
   });
 
-  it('shows the address without a map when coordinates are missing', async () => {
-    mockApi(eventRoutes);
-    renderAt('/events/1');
-    expect(await screen.findByText('Amherst Town Common')).toBeInTheDocument();
-    expect(screen.getByText('Map unavailable for this address')).toBeInTheDocument();
-    expect(screen.queryByTitle('Map of Amherst Town Common')).not.toBeInTheDocument();
-  });
-
   it('shows a map when the event has coordinates', async () => {
     mockApi({
       ...eventRoutes,
@@ -102,7 +94,9 @@ describe('EventDetails', () => {
     renderAt('/events/1');
     const map = await screen.findByTitle('Map of Amherst Town Common');
     expect(map).toHaveAttribute('src', expect.stringContaining('openstreetmap.org'));
-    expect(map.getAttribute('src')).toContain('42.3732');
+    expect(new URL(map.getAttribute('src')).searchParams.get('marker')).toBe('42.3732,-72.5199');
+    const directions = screen.getByRole('link', { name: /Open in Google Maps/ });
+    expect(new URL(directions.href).searchParams.get('query')).toBe('42.3732,-72.5199');
   });
 
   it('has a back link to the events list', async () => {
@@ -269,6 +263,28 @@ describe('EventDetails: registration link', () => {
     renderAt('/events/1');
     await screen.findByRole('heading', { name: movieNight.title });
     expect(screen.queryByRole('region', { name: /Register|Tickets/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('EventDetails: location map', () => {
+  it('replaces the placeholder with a map of the event location', async () => {
+    mockApi(eventRoutes);
+    renderAt('/events/1');
+    const card = await screen.findByRole('region', { name: 'Location' });
+    expect(card).toHaveTextContent('Amherst Town Common');
+    expect(screen.getByTitle('Map of Amherst Town Common')).toHaveAttribute(
+      'src',
+      expect.stringContaining('q=Amherst%20Town%20Common&'),
+    );
+    expect(screen.getByRole('link', { name: /Open in Google Maps/ })).toBeInTheDocument();
+    expect(screen.queryByText('Map coming soon')).not.toBeInTheDocument();
+  });
+
+  it('says the location is missing when the event has none', async () => {
+    mockApi(eventRoutes);
+    renderAt('/events/3');
+    expect(await screen.findByRole('region', { name: 'Location' })).toHaveTextContent('Location not provided.');
+    expect(screen.queryByTitle(/Map of/)).not.toBeInTheDocument();
   });
 });
 

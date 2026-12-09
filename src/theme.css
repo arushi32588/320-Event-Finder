@@ -94,7 +94,8 @@ h3 {
 .chat-send,
 .ed-chat,
 .cp-btn,
-.rl-register {
+.rl-register,
+.em-directions {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -126,7 +127,8 @@ h3 {
 .chat-send:hover,
 .ed-chat:hover,
 .cp-btn:hover,
-.rl-register:hover {
+.rl-register:hover,
+.em-directions:hover {
   box-shadow: 4px 4px 0 var(--ink);
   transform: translate(-2px, -2px);
 }
@@ -144,7 +146,8 @@ h3 {
 .chat-send:active,
 .ed-chat:active,
 .cp-btn:active,
-.rl-register:active {
+.rl-register:active,
+.em-directions:active {
   box-shadow: 0 0 0 var(--ink);
   transform: translate(2px, 2px);
 }

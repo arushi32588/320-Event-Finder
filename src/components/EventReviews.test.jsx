@@ -152,6 +152,39 @@ describe("EventReviews", () => {
     expect(screen.getByLabelText("Comment (optional)")).toHaveValue("Great");
   });
 
+  // Errors exactly as the reviews backend (PR #46) sends them.
+  it.each([
+    [fail(409, "You already left feedback for this event."), "You already left feedback for this event."],
+    [
+      fail(400, "Please fix the highlighted fields.", { comment: "Comment must be 500 characters or fewer." }),
+      "Comment must be 500 characters or fewer.",
+    ],
+  ])("shows the backend's reason when it refuses the feedback (%#)", async (response, message) => {
+    show({
+      ...loggedInRoutes(),
+      "GET /api/events/1/reviews": { reviews },
+      "POST /api/events/1/reviews": response,
+    });
+    await screen.findByText("Loved it");
+    await userEvent.click(screen.getByLabelText("4 stars"));
+    await userEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("asks the user to log in again when their session expired before submitting", async () => {
+    show({
+      ...loggedInRoutes(),
+      "GET /api/events/1/reviews": { reviews },
+      "POST /api/events/1/reviews": fail(401, "Please log in to continue."),
+      "POST /api/auth/refresh": fail(401, "Session expired"),
+    });
+    await screen.findByText("Loved it");
+    await userEvent.click(screen.getByLabelText("4 stars"));
+    await userEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByRole("link", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit feedback" })).not.toBeInTheDocument();
+  });
+
   it("adds feedback on this page only while the backend route is missing", async () => {
     const { callsTo } = show({
       ...loggedInRoutes(),

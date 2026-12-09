@@ -93,7 +93,8 @@ export default function EventReviews({ eventId }) {
       setComment("");
       setThanks(true);
     } catch (err) {
-      setError(err.message);
+      // The backend's 400 names the field at fault, e.g. { fields: { comment: "…500 characters or fewer." } }
+      setError(err.fields?.rating || err.fields?.comment || err.message);
     } finally {
       setSending(false);
     }

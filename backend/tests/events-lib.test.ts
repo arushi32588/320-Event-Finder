@@ -19,6 +19,8 @@ const row = {
   title: 'Hack Night',
   description: 'Bring a project.',
   location: 'CS Building',
+  latitude: null,
+  longitude: null,
   start_time: '2026-10-17T22:00:00+00:00',
   end_time: '2026-10-18T02:00:00+00:00',
   price_cents: 0,

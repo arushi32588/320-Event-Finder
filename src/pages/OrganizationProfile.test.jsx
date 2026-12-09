@@ -167,12 +167,15 @@ describe("Profile: link to the organization page", () => {
     ).toHaveAttribute("href", "/organizers/user-1");
   });
 
-  it("does not show it to anyone else", async () => {
-    mockApi(routes({ organizerStatus: "none" }));
-    showProfile();
-    await screen.findByRole("heading", { level: 1, name: "Maya Fox" });
-    expect(
-      screen.queryByRole("link", { name: "View Organization Page" }),
-    ).not.toBeInTheDocument();
-  });
+  it.each(["none", "pending", "rejected"])(
+    "does not show it when the organizer status is %s",
+    async (organizerStatus) => {
+      mockApi(routes({ organizerStatus }));
+      showProfile();
+      await screen.findByRole("button", { name: "Edit Profile" });
+      expect(
+        screen.queryByRole("link", { name: "View Organization Page" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

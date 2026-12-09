@@ -190,6 +190,7 @@ describe('splitByTime', () => {
   const event = (id: string, startsAt: string | null, endsAt: string | null = null): Event => ({
     id, title: id, description: null, location: null, startsAt, endsAt, organizer: null, verified: true,
     price: 'Free', ages: null, accessibility: null, transportation: null, imageUrl: null,
+    registrationUrl: null, latitude: null, longitude: null,
   });
   const ids = (events: Event[]) => events.map((e) => e.id);
 
