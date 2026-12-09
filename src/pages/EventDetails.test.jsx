@@ -86,6 +86,19 @@ describe('EventDetails', () => {
     expect(screen.queryByText('Transportation:')).not.toBeInTheDocument();
   });
 
+  it('shows a map when the event has coordinates', async () => {
+    mockApi({
+      ...eventRoutes,
+      'GET /api/events/1': { event: { ...movieNight, latitude: 42.3732, longitude: -72.5199 } },
+    });
+    renderAt('/events/1');
+    const map = await screen.findByTitle('Map of Amherst Town Common');
+    expect(map).toHaveAttribute('src', expect.stringContaining('openstreetmap.org'));
+    expect(new URL(map.getAttribute('src')).searchParams.get('marker')).toBe('42.3732,-72.5199');
+    const directions = screen.getByRole('link', { name: /Open in Google Maps/ });
+    expect(new URL(directions.href).searchParams.get('query')).toBe('42.3732,-72.5199');
+  });
+
   it('has a back link to the events list', async () => {
     mockApi(eventRoutes);
     renderAt('/events/1');

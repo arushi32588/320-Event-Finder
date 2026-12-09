@@ -27,7 +27,7 @@ const ok = (data: unknown): QueryResult => ({ data, error: null });
 const failed = (message: string): QueryResult => ({ data: null, error: { message } });
 const eventRow = {
   id: 7, title: 'Hack Night', description: null, location: null, start_time: '2026-12-01T00:00:00Z', end_time: null,
-  price_cents: 0, ages: null, accessibility: null, transportation: null, image_url: null,
+  price_cents: 0, ages: null, accessibility: null, transportation: null, image_url: null, registration_url: null, external_source_url: null,
   external_organizer_name: 'Hack Club', organizer_profiles: null, approval_status: 'pending',
 };
 
@@ -112,7 +112,7 @@ describe('PATCH /api/me/profile', () => {
   const patch = (body: unknown) => patchProfile(new Request(url('/api/me/profile'), { method: 'PATCH', body: JSON.stringify(body) }));
 
   it('updates the name, trimmed, and returns the profile', async () => {
-    const calls = signIn({ users: [ok(null), ok({ name: 'New Name', email: 'a@umass.edu', role: 'attendee', date_of_birth: null })], organizer_profiles: [ok(null)] });
+    const calls = signIn({ users: [ok([{ id: 'user-1' }]), ok({ name: 'New Name', email: 'a@umass.edu', role: 'attendee', date_of_birth: null })], organizer_profiles: [ok(null)] });
     const res = await patch({ name: '  New Name ' });
     expect(res.status).toBe(200);
     expect((await res.json()).profile.name).toBe('New Name');

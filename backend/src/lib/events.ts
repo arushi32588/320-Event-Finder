@@ -16,6 +16,12 @@ export type Event = {
   accessibility: string | null;
   transportation: string | null;
   imageUrl: string | null;
+  // Where to register or pay: the organizer's link, or for an imported event
+  // its page at the original source. Never processed here, only linked to.
+  registrationUrl: string | null;
+  // Map pin. Null when the event has no coordinates or the stored pair is unusable.
+  latitude: number | null;
+  longitude: number | null;
 };
 
 // The Home page's filter chips. Several can be active at once (all must match).
@@ -89,8 +95,9 @@ function zoneOffset(instant: number): number {
 // ---------- Supabase ----------
 
 const EVENT_COLUMNS = `
-  id, title, description, location, start_time, end_time, price_cents, ages,
+  id, title, description, location, latitude, longitude, start_time, end_time, price_cents, ages,
   accessibility, transportation, image_url, external_organizer_name,
+  registration_url, external_source_url,
   organizer_profiles ( organization_name, verification_status )
 `;
 
@@ -99,6 +106,8 @@ type EventRow = {
   title: string;
   description: string | null;
   location: string | null;
+  latitude: number | string | null;
+  longitude: number | string | null;
   start_time: string | null;
   end_time: string | null;
   price_cents: number | null;
@@ -107,8 +116,23 @@ type EventRow = {
   transportation: string | null;
   image_url: string | null;
   external_organizer_name: string | null;
+  registration_url: string | null;
+  external_source_url: string | null;
   organizer_profiles: { organization_name: string | null; verification_status: string } | null;
 };
+
+// A usable map pin, or null when either coordinate is missing or out of range.
+export function mapCoordinates(
+  latitude: number | string | null | undefined,
+  longitude: number | string | null | undefined,
+): { latitude: number; longitude: number } | null {
+  if (latitude == null || longitude == null || latitude === '' || longitude === '') return null;
+  const lat = typeof latitude === 'number' ? latitude : Number(latitude);
+  const lng = typeof longitude === 'number' ? longitude : Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { latitude: lat, longitude: lng };
+}
 
 export function formatPrice(cents: number | null): string {
   if (!cents) return 'Free';
@@ -117,11 +141,14 @@ export function formatPrice(cents: number | null): string {
 
 export function toEvent(row: EventRow): Event {
   const profile = row.organizer_profiles;
+  const coords = mapCoordinates(row.latitude, row.longitude);
   return {
     id: String(row.id),
     title: row.title,
     description: row.description,
     location: row.location,
+    latitude: coords?.latitude ?? null,
+    longitude: coords?.longitude ?? null,
     startsAt: row.start_time,
     endsAt: row.end_time,
     organizer: profile?.organization_name ?? row.external_organizer_name,
@@ -131,6 +158,7 @@ export function toEvent(row: EventRow): Event {
     accessibility: row.accessibility,
     transportation: row.transportation,
     imageUrl: row.image_url,
+    registrationUrl: row.registration_url ?? row.external_source_url,
   };
 }
 

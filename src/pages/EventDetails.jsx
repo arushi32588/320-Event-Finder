@@ -247,7 +247,7 @@ function EventDetailsContent({ event }) {
             )}
           </div>
           <RegistrationLink url={event.registrationUrl} price={event.price} />
-          <EventMap location={event.location} />
+          <EventMap location={event.location} latitude={event.latitude} longitude={event.longitude} />
         </aside>
       </div>
     </div>

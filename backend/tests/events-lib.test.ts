@@ -19,6 +19,8 @@ const row = {
   title: 'Hack Night',
   description: 'Bring a project.',
   location: 'CS Building',
+  latitude: null,
+  longitude: null,
   start_time: '2026-10-17T22:00:00+00:00',
   end_time: '2026-10-18T02:00:00+00:00',
   price_cents: 0,
@@ -27,6 +29,8 @@ const row = {
   transportation: 'Walk / Bus',
   image_url: null,
   external_organizer_name: 'Hack Club (external)',
+  registration_url: null,
+  external_source_url: null,
   organizer_profiles: { organization_name: 'Hack Club', verification_status: 'approved' },
 };
 
@@ -118,6 +122,8 @@ describe('toEvent', () => {
       title: 'Hack Night',
       description: 'Bring a project.',
       location: 'CS Building',
+      latitude: null,
+      longitude: null,
       startsAt: '2026-10-17T22:00:00+00:00',
       endsAt: '2026-10-18T02:00:00+00:00',
       organizer: 'Hack Club',
@@ -127,6 +133,7 @@ describe('toEvent', () => {
       accessibility: null,
       transportation: 'Walk / Bus',
       imageUrl: null,
+      registrationUrl: null,
     });
   });
 
@@ -245,6 +252,9 @@ describe('matchesQuery (sample data)', () => {
     accessibility: 'Wheelchair accessible',
     transportation: null,
     imageUrl: null,
+    registrationUrl: null,
+    latitude: null,
+    longitude: null,
   };
   const at = (startsAt: string | null) => ({ ...base, startsAt });
   const filters = (...f: Array<'today' | 'week' | 'free' | 'accessible'>) => ({ q: '', filters: f });

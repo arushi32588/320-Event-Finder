@@ -2,9 +2,7 @@ import { useId } from "react";
 import "../theme.css";
 import "./EventMap.css";
 
-// Events only store their location as text (e.g. "Campus Center Auditorium"), so the map is a Google Maps embed
-// searched by that text. No API key or coordinates are needed. Venue names alone can match places far away,
-// so anything that doesn't already name a town, state or ZIP is searched near Amherst, where the events are.
+// Search for venue names near Amherst when an event has no stored coordinates.
 const DEFAULT_AREA = "Amherst, MA";
 const HAS_AREA = /\b(amherst|massachusetts)\b|,\s*[A-Z]{2}\b|\b\d{5}\b/i;
 const ONLINE = /^(online|virtual|remote|zoom)\b/i;
@@ -23,21 +21,28 @@ export function directionsUrl(query) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-export default function EventMap({ location }) {
+function coordinateEmbedUrl(latitude, longitude) {
+  const padding = 0.01;
+  const bounds = `${longitude - padding},${latitude - padding},${longitude + padding},${latitude + padding}`;
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bounds)}&layer=mapnik&marker=${latitude}%2C${longitude}`;
+}
+
+export default function EventMap({ location, latitude, longitude }) {
   const headingId = useId();
   const text = typeof location === "string" ? location.trim() : "";
-  const query = mapQuery(text);
+  const hasCoordinates = !ONLINE.test(text) && Number.isFinite(latitude) && Number.isFinite(longitude);
+  const query = hasCoordinates ? `${latitude},${longitude}` : mapQuery(text);
 
   return (
     <section className="ed-card em-card" aria-labelledby={headingId}>
       <h2 className="em-title" id={headingId}>Location</h2>
       {query ? (
         <>
-          <p className="em-address">{text}</p>
+          {text && <p className="em-address">{text}</p>}
           <div className="em-frame">
             <iframe
-              title={`Map of ${text}`}
-              src={embedUrl(query)}
+              title={`Map of ${text || "this event"}`}
+              src={hasCoordinates ? coordinateEmbedUrl(latitude, longitude) : embedUrl(query)}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />

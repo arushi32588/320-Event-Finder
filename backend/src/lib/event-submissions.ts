@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { EVENT_COLUMNS, type EventRow } from '@/lib/event-columns';
 import { EVENT_IMAGE_BUCKET, storagePathFromUrl } from '@/lib/event-images';
 import { toEvent, type Event } from '@/lib/events';
+import { parseRegistrationUrl } from '@/lib/registration-link';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -18,6 +19,7 @@ export type EventSubmission = {
   accessibility: string | null;
   transportation: string | null;
   imageUrl: string | null;
+  registrationUrl: string | null;
   organizerName: string | null;
 };
 
@@ -90,6 +92,10 @@ export function validateEventSubmission(body: Record<string, unknown>, now: Date
   const imageUrl = optionalText(body, 'imageUrl', 'Image URL', 2048, errors);
   if (imageUrl && !errors.imageUrl && !isWebUrl(imageUrl)) errors.imageUrl = 'Image URL must start with http:// or https://.';
 
+  // Optional: where people register or pay. Event Finder only links to it.
+  const registration = parseRegistrationUrl(body.registrationUrl);
+  if ('error' in registration) errors.registrationUrl = registration.error;
+
   const startsAt = parseDateTime(body.startsAt);
   if (body.startsAt === undefined || body.startsAt === null || body.startsAt === '') errors.startsAt = 'Start time is required.';
   else if (!startsAt) errors.startsAt = 'Start time must be a date and time like 2026-11-05T19:00:00-05:00.';
@@ -119,6 +125,7 @@ export function validateEventSubmission(body: Record<string, unknown>, now: Date
       accessibility,
       transportation,
       imageUrl,
+      registrationUrl: 'url' in registration ? registration.url : null,
       organizerName,
     },
   };
@@ -158,6 +165,7 @@ export async function submitEvent(supabase: SupabaseClient, userId: string, inpu
       accessibility: input.accessibility,
       transportation: input.transportation,
       image_url: input.imageUrl,
+      registration_url: input.registrationUrl,
       source: 'user_submission',
       approval_status: 'pending',
     })
