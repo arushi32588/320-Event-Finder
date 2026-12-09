@@ -43,10 +43,11 @@ describe("Login: page content", () => {
     expect(passwordField()).toHaveAttribute("type", "password");
   });
 
-  it("shows Google and forgot-password as not available yet", () => {
+  it("does not show unimplemented Google sign-in or password-reset placeholders", () => {
     renderLogin();
-    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
-    expect(screen.getByText("Forgot password?")).toHaveAttribute("title", "Coming soon");
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Forgot password?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
   });
 
   it("the remember-me box starts unchecked and toggles", async () => {

@@ -69,23 +69,10 @@ export default function Login() {
           <input type="checkbox" name="remember" />
           Remember me
         </label>
-        {/* Needs a password reset page; not built yet. */}
-        <span className="login-link" aria-disabled="true" title="Coming soon">
-          Forgot password?
-        </span>
       </div>
 
       <button type="submit" className="login-submit" disabled={submitting}>
         {submitting ? "Logging in…" : "Log In"}
-      </button>
-
-      <div className="login-divider">
-        <span>or</span>
-      </div>
-
-      {/* Needs Google sign-in set up in Supabase first. */}
-      <button type="button" className="login-google" disabled title="Coming soon">
-        Continue with Google
       </button>
 
       <p className="login-signup">
