@@ -4,10 +4,12 @@ import "../theme.css";
 import "./ChangePhotoDialog.css"; // reusing the cpd-* modal styles so both popups look the same
 import "./WithdrawEventDialog.css";
 
-// "Are you sure?" popup before withdrawing (deleting) an event that is still
-// waiting for an admin. Nothing is deleted until "Withdraw event" is clicked.
-// onWithdrawn runs after the server confirms; onClose for Cancel / Escape.
+// "Are you sure?" popup before deleting one of your submitted events. A pending
+// event is "withdrawn"; an approved (live) one is "deleted". Nothing is deleted
+// until the red button is clicked. onWithdrawn runs after the server confirms;
+// onClose for Cancel / Escape.
 export default function WithdrawEventDialog({ event, onClose, onWithdrawn }) {
+  const live = event.status === "approved";
   const dialogRef = useRef(null);
   const keepRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -44,11 +46,12 @@ export default function WithdrawEventDialog({ event, onClose, onWithdrawn }) {
       onClose={onClose}
       onCancel={(e) => busy && e.preventDefault()}
     >
-      <h2 className="cpd-title" id="wed-title">Withdraw this event?</h2>
+      <h2 className="cpd-title" id="wed-title">{live ? "Delete this event?" : "Withdraw this event?"}</h2>
       <p className="cpd-event">{event.title}</p>
       <p className="wed-text" id="wed-text">
-        This permanently deletes the event and its photos, and it won't be reviewed.
-        This can't be undone.
+        {live
+          ? "This permanently deletes the event, its photos, RSVPs, reviews and chat. It will disappear for everyone who saved it. This can't be undone."
+          : "This permanently deletes the event and its photos, and it won't be reviewed. This can't be undone."}
       </p>
       {error && <p className="app-error" role="alert">{error}</p>}
       <div className="cpd-actions">
@@ -56,7 +59,7 @@ export default function WithdrawEventDialog({ event, onClose, onWithdrawn }) {
           Keep event
         </button>
         <button type="button" className="cp-btn wed-danger" onClick={withdraw} disabled={busy}>
-          {busy ? "Withdrawing…" : "Withdraw event"}
+          {live ? (busy ? "Deleting…" : "Delete event") : (busy ? "Withdrawing…" : "Withdraw event")}
         </button>
       </div>
     </dialog>

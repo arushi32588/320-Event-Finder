@@ -110,13 +110,14 @@ export default function Profile() {
     }
   }
 
-  // The server has already deleted it, so just drop it from the list here.
+  // The server has already deleted it, so just drop it from the lists here.
   function handleWithdrawn(event) {
     setLists((old) => ({
       ...old,
+      saved: old.saved.filter((e) => e.id !== event.id),
       submitted: old.submitted.filter((e) => e.id !== event.id),
     }));
-    setWithdrawStatus(`Withdrew ${event.title}.`);
+    setWithdrawStatus(`${event.status === "approved" ? "Deleted" : "Withdrew"} ${event.title}.`);
     setWithdrawing(null);
   }
 
@@ -258,15 +259,15 @@ export default function Profile() {
                     >
                       Change photo
                     </button>
-                    {/* Only while it's still waiting for an admin. */}
-                    {event.status === "pending" && (
+                    {/* Pending events are "withdrawn"; approved ones are deleted. */}
+                    {(event.status === "pending" || event.status === "approved") && (
                       <button
                         type="button"
                         className="pf-btn"
-                        aria-label={`Withdraw ${event.title}`}
+                        aria-label={`${event.status === "approved" ? "Delete" : "Withdraw"} ${event.title}`}
                         onClick={() => setWithdrawing(event)}
                       >
-                        Withdraw
+                        {event.status === "approved" ? "Delete" : "Withdraw"}
                       </button>
                     )}
                   </>

@@ -4,7 +4,7 @@ import { requireUser, serverError } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
-// DELETE /api/me/events/:id withdraws your own event before it is approved.
+// DELETE /api/me/events/:id deletes your own submitted event (pending, rejected or approved).
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!EVENT_ID_PATTERN.test(id)) {
@@ -19,6 +19,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     return Response.json({ withdrawn: true });
   } catch (error) {
     console.error(error);
-    return serverError('Could not withdraw this event. Please try again.');
+    return serverError('Could not delete this event. Please try again.');
   }
 }
