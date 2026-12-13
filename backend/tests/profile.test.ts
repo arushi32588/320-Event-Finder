@@ -48,18 +48,19 @@ afterEach(() => {
 describe('getProfile', () => {
   it('returns none when the user never applied to be an organizer', async () => {
     const { client } = fakeTables({ users: ok(userRow), organizer_profiles: ok(null) });
-    expect(await getProfile(client, user)).toEqual({ ...account, organizerStatus: 'none', organizationName: null });
+    expect(await getProfile(client, user)).toEqual({ ...account, organizerStatus: 'none', organizationName: null, organizerProfileId: null });
   });
 
   it('returns the organizer status and organization name', async () => {
     const { client } = fakeTables({
       users: ok(userRow),
-      organizer_profiles: ok({ organization_name: 'Hack Club', verification_status: 'pending' }),
+      organizer_profiles: ok({ id: 12, organization_name: 'Hack Club', verification_status: 'pending' }),
     });
     expect(await getProfile(client, user)).toEqual({
       ...account,
       organizerStatus: 'pending',
       organizationName: 'Hack Club',
+      organizerProfileId: '12',
     });
   });
 
@@ -85,12 +86,12 @@ describe('GET /api/me/profile', () => {
   it('returns the profile for an approved organizer', async () => {
     signIn({
       users: ok({ ...userRow, role: 'organizer' }),
-      organizer_profiles: ok({ organization_name: 'Hack Club', verification_status: 'approved' }),
+      organizer_profiles: ok({ id: 12, organization_name: 'Hack Club', verification_status: 'approved' }),
     });
     const res = await callRoute();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      profile: { ...account, role: 'organizer', organizerStatus: 'approved', organizationName: 'Hack Club' },
+      profile: { ...account, role: 'organizer', organizerStatus: 'approved', organizationName: 'Hack Club', organizerProfileId: '12' },
     });
   });
 

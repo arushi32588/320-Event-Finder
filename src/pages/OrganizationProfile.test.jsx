@@ -129,19 +129,12 @@ describe("OrganizationProfile", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
-  it("falls back to sample data, with a note, while the backend route is missing", async () => {
-    show({ "GET /api/organizers/o-1": fail(404, "Not found") });
-    expect(
-      await screen.findByText(
-        "Showing sample data until the organizer backend is ready.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "Amherst Jazz Collective",
-      }),
-    ).toBeInTheDocument();
+  it("says so when the organization doesn't exist, instead of showing someone else's page", async () => {
+    show({ "GET /api/organizers/o-1": fail(404, "Organization not found") });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Organization not found",
+    );
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 });
 
@@ -159,12 +152,18 @@ describe("Profile: link to the organization page", () => {
       </RequireAuth>,
     );
 
-  it("shows View Organization Page to approved organizers", async () => {
-    mockApi(routes({ id: "user-1", organizerStatus: "approved" }));
+  it("links approved organizers to their own organization page", async () => {
+    mockApi(
+      routes({
+        id: "user-1",
+        organizerStatus: "approved",
+        organizerProfileId: "12",
+      }),
+    );
     showProfile();
     expect(
       await screen.findByRole("link", { name: "View Organization Page" }),
-    ).toHaveAttribute("href", "/organizers/user-1");
+    ).toHaveAttribute("href", "/organizers/12");
   });
 
   it.each(["none", "pending", "rejected"])(

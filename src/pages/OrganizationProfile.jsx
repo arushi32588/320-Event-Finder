@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { api } from "../lib/api.js";
-import { sampleOrganization } from "../data/sampleOrganization.js";
 import EventCardGrid from "../components/EventCardGrid.jsx";
 import "../theme.css";
 import "./Profile.css";
@@ -23,12 +22,11 @@ function initials(name) {
 }
 
 // Public page for an organization: who they are, whether they're verified, and the events they host
-// Uses sample data while the backend doesn't have GET /api/organizers/:id yet (404) -- remove the fallback once it does
+// :id is the organizer profile id (user.organizerProfileId on the owner's profile)
 
 export default function OrganizationProfile() {
   const { id } = useParams();
   const [data, setData] = useState(null);
-  const [usingSample, setUsingSample] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -40,13 +38,7 @@ export default function OrganizationProfile() {
         if (current) setData(result);
       })
       .catch((err) => {
-        if (!current) return;
-        if (err.status === 404) {
-          setData(sampleOrganization);
-          setUsingSample(true);
-        } else {
-          setError(err.message);
-        }
+        if (current) setError(err.message);
       });
     return () => {
       current = false;
@@ -115,11 +107,6 @@ export default function OrganizationProfile() {
             <p className="pf-status pf-status-approved">✓ Verified organizer</p>
           ) : (
             <p className="pf-status pf-status-pending">Not verified yet</p>
-          )}
-          {usingSample && (
-            <p className="op-note">
-              Showing sample data until the organizer backend is ready.
-            </p>
           )}
         </div>
       </section>

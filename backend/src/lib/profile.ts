@@ -6,9 +6,11 @@ export type OrganizerStatus = 'none' | 'pending' | 'approved' | 'rejected';
 export type Profile = Account & {
   organizerStatus: OrganizerStatus;
   organizationName: string | null;
+  organizerProfileId: string | null; // the id of their public organization page
 };
 
 type OrganizerProfileRow = {
+  id: number;
   organization_name: string | null;
   verification_status: Exclude<OrganizerStatus, 'none'>;
 };
@@ -16,7 +18,7 @@ type OrganizerProfileRow = {
 async function getOrganizerProfile(supabase: SupabaseClient, userId: string): Promise<OrganizerProfileRow | null> {
   const { data, error } = await supabase
     .from('organizer_profiles')
-    .select('organization_name, verification_status')
+    .select('id, organization_name, verification_status')
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load organizer profile for ${userId}: ${error.message}`);
@@ -29,6 +31,7 @@ export async function getProfile(supabase: SupabaseClient, user: User): Promise<
     ...account,
     organizerStatus: organizer?.verification_status ?? 'none',
     organizationName: organizer?.organization_name ?? null,
+    organizerProfileId: organizer ? String(organizer.id) : null,
   };
 }
 
