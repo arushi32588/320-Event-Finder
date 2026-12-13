@@ -138,7 +138,7 @@ describe('logged-in access', () => {
     fakeClient({ users: [ok(userRow), ok(userRow)], organizer_profiles: [ok(null)] });
     const { user } = await (await authMe(withToken('/api/auth/me'))).json();
     const { profile } = await (await getProfile(withToken('/api/me/profile'))).json();
-    expect(profile).toEqual({ ...user, organizerStatus: 'none', organizationName: null });
+    expect(profile).toEqual({ ...user, organizerStatus: 'none', organizationName: null, organizerProfileId: null });
     expect(user).toEqual({ id: 'user-1', email: 'sam@example.org', name: 'Sam', dateOfBirth: '2004-05-01', role: 'attendee' });
   });
 
@@ -160,6 +160,7 @@ describe('missing profile data', () => {
       role: 'attendee',
       organizerStatus: 'none',
       organizationName: null,
+      organizerProfileId: null,
     });
   });
 
@@ -170,6 +171,7 @@ describe('missing profile data', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).profile).toEqual({
       id: 'user-2', email: null, name: null, dateOfBirth: null, role: 'attendee', organizerStatus: 'none', organizationName: null,
+      organizerProfileId: null,
     });
   });
 

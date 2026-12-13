@@ -182,11 +182,15 @@ export default function Profile() {
               >
                 Edit Profile
               </button>
-              {user.organizerStatus === "approved" && (
-                <Link to={`/organizers/${user.id}`} className="pf-btn">
-                  View Organization Page
-                </Link>
-              )}
+              {user.organizerStatus === "approved" &&
+                user.organizerProfileId && (
+                  <Link
+                    to={`/organizers/${user.organizerProfileId}`}
+                    className="pf-btn"
+                  >
+                    View Organization Page
+                  </Link>
+                )}
               {canApply && (
                 <Link to="/organizer/verify" className="pf-btn pf-btn-primary">
                   {isRejected ? "Apply Again" : "Become an Organizer"}
