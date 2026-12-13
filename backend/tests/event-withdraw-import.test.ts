@@ -58,7 +58,7 @@ describe('withdrawing an event', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ withdrawn: true });
     expect(calls).toContainEqual(['eq', ['submitted_by_user_id', 'user-1']]);
-    expect(calls).toContainEqual(['in', ['approval_status', ['pending', 'rejected']]]);
+    expect(calls).toContainEqual(['eq', ['source', 'user_submission']]);
   });
 
   it('removes the cover photo and gallery photos from storage', async () => {
@@ -79,12 +79,23 @@ describe('withdrawing an event', () => {
     expect(removed).toEqual([]);
   });
 
-  it('refuses an already approved event and leaves its photos alone', async () => {
-    const { client, calls, removed } = queued([mine('approved', { image_url: `${BASE_URL}5/cover.png` })]);
+  it('deletes your own approved event and its photos', async () => {
+    const { client, calls, removed } = queued([
+      mine('approved', { image_url: `${BASE_URL}5/cover.png` }),
+      ok([]),
+      ok({ id: 5 }),
+    ]);
     asUser(client);
-    expect((await del('5')).status).toBe(409);
-    expect(calls.some(([m]) => m === 'delete')).toBe(false);
-    expect(removed).toEqual([]);
+    expect((await del('5')).status).toBe(200);
+    expect(calls.some(([m]) => m === 'delete')).toBe(true);
+    expect(calls.some(([m]) => m === 'in')).toBe(false);
+    expect(removed).toEqual([['5/cover.png']]);
+  });
+
+  it('returns 404 if the event is gone by the time it is deleted', async () => {
+    const { client } = queued([mine('approved'), ok([]), ok(null)]);
+    asUser(client);
+    expect((await del('5')).status).toBe(404);
   });
 
   it('rejects invalid event ids without touching the database', async () => {

@@ -185,11 +185,10 @@ export async function listSubmittedEvents(supabase: SupabaseClient, userId: stri
   return (data as unknown as SubmittedEventRow[]).map(toSubmittedEvent);
 }
 
-// Withdrawing deletes the event and its stored photos. Only the submitter can
-// do it, and only while it is pending or rejected. Photos go first because the
-// storage rules stop working once the event row is gone. The delete itself
-// still carries every condition, so an approval that lands at the same moment
-// can't be undone by it.
+// Withdrawing (or, once approved, deleting) removes the event and its stored
+// photos. Only the submitter can do it, at any approval status. Photos go
+// first because the storage rules stop working once the event row is gone.
+// RSVPs, saves, reviews, chats and reports go with it via ON DELETE CASCADE.
 export async function withdrawEvent(
   supabase: SupabaseClient,
   userId: string,
@@ -210,7 +209,6 @@ export async function withdrawEvent(
   if (!row || row.submitted_by_user_id !== userId || row.source !== 'user_submission') {
     return { status: 404, error: 'Event not found' };
   }
-  if (row.approval_status === 'approved') return CANT_WITHDRAW;
 
   const gallery = await supabase.from('event_images').select('image_url').eq('event_id', id);
   if (gallery.error) throw new Error(`Failed to load photos for event ${id}: ${gallery.error.message}`);
@@ -227,11 +225,8 @@ export async function withdrawEvent(
     .eq('id', id)
     .eq('submitted_by_user_id', userId)
     .eq('source', 'user_submission')
-    .in('approval_status', ['pending', 'rejected'])
     .select('id')
     .maybeSingle();
-  if (error) throw new Error(`Failed to withdraw event ${id}: ${error.message}`);
-  return data ? { ok: true } : CANT_WITHDRAW;
+  if (error) throw new Error(`Failed to delete event ${id}: ${error.message}`);
+  return data ? { ok: true } : { status: 404, error: 'Event not found' };
 }
-
-const CANT_WITHDRAW = { status: 409, error: 'This event has already been approved, so it can no longer be withdrawn' };

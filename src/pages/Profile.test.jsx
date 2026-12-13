@@ -238,7 +238,7 @@ describe('Profile: rejected organizer, reason fails to load', () => {
   });
 });
 
-describe('Profile: withdraw a pending event', () => {
+describe('Profile: withdraw or delete a submitted event', () => {
   const pending = { id: '9', title: 'My Party', status: 'pending', startsAt: '2099-01-01T00:00:00Z' };
   const approved = { id: '10', title: 'Big Picnic', status: 'approved', startsAt: '2099-01-02T00:00:00Z' };
   const rejected = { id: '11', title: 'Old Idea', status: 'rejected', startsAt: '2099-01-03T00:00:00Z' };
@@ -250,11 +250,31 @@ describe('Profile: withdraw a pending event', () => {
     return { ...api, dialog: screen.getByRole('alertdialog', { name: 'Withdraw this event?' }) };
   }
 
-  it('only offers Withdraw on events still pending review', async () => {
+  it('offers Withdraw on pending events, Delete on approved ones, and nothing on rejected', async () => {
     mockApi(routes({}, { 'GET /api/me/events': { events: [pending, approved, rejected] } }));
     show();
     expect(await screen.findByRole('button', { name: 'Withdraw My Party' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Withdraw/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Delete Big Picnic' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Delete/ })).toHaveLength(1);
+  });
+
+  it('deletes an approved event after a Delete confirmation', async () => {
+    const user = userEvent.setup();
+    const { callsTo } = mockApi(routes({}, {
+      'GET /api/me/events': { events: [pending, approved] },
+      'DELETE /api/me/events/10': { withdrawn: true },
+    }));
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Delete Big Picnic' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete this event?' });
+    expect(within(dialog).getByText(/RSVPs/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Keep event' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete event' }));
+    expect(await screen.findByText('Deleted Big Picnic.')).toBeInTheDocument();
+    expect(callsTo('DELETE', '/api/me/events/10')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /Big Picnic/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /My Party/ })).toBeInTheDocument();
   });
 
   it('asks first, and Keep event closes without deleting anything', async () => {
@@ -283,10 +303,10 @@ describe('Profile: withdraw a pending event', () => {
   it('keeps the event and shows the server error if withdrawing fails', async () => {
     const user = userEvent.setup();
     const { dialog } = await openConfirm(user, {
-      'DELETE /api/me/events/9': fail(409, 'This event has already been approved, so it can no longer be withdrawn'),
+      'DELETE /api/me/events/9': fail(500, 'Could not delete this event. Please try again.'),
     });
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw event' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already been approved');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not delete');
     expect(within(dialog).getByRole('button', { name: 'Withdraw event' })).toBeEnabled();
     expect(screen.getByRole('link', { name: /My Party/ })).toBeInTheDocument();
   });
