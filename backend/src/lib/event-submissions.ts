@@ -210,10 +210,11 @@ export async function withdrawEvent(
     return { status: 404, error: 'Event not found' };
   }
 
-  const gallery = await supabase.from('event_images').select('image_url').eq('event_id', id);
+  // Gallery rows hold the storage path itself; the cover photo is a public URL.
+  const gallery = await supabase.from('event_images').select('image_path').eq('event_id', id);
   if (gallery.error) throw new Error(`Failed to load photos for event ${id}: ${gallery.error.message}`);
-  const urls = [row.image_url, ...((gallery.data as Array<{ image_url: string }> | null) ?? []).map((g) => g.image_url)];
-  const paths = urls.map(storagePathFromUrl).filter((path): path is string => path !== null);
+  const galleryPaths = ((gallery.data as Array<{ image_path: string | null }> | null) ?? []).map((g) => g.image_path);
+  const paths = [storagePathFromUrl(row.image_url), ...galleryPaths].filter((path): path is string => !!path);
   if (paths.length > 0) {
     const { error } = await supabase.storage.from(EVENT_IMAGE_BUCKET).remove(paths);
     if (error) console.error(`Failed to remove photos for event ${id}: ${error.message}`);

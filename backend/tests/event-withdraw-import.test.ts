@@ -64,11 +64,11 @@ describe('withdrawing an event', () => {
   it('removes the cover photo and gallery photos from storage', async () => {
     const { client, removed } = queued([
       mine('pending', { image_url: `${BASE_URL}5/cover.png` }),
-      ok([{ image_url: `${BASE_URL}5/gallery/a.jpg` }, { image_url: 'https://elsewhere.example/x.png' }]),
+      ok([{ image_path: '5/gallery/a.jpg' }, { image_path: '5/gallery/b.png' }]),
       ok({ id: 5 }),
     ]);
     expect(await withdrawEvent(client, 'user-1', '5')).toEqual({ ok: true });
-    expect(removed).toEqual([['5/cover.png', '5/gallery/a.jpg']]);
+    expect(removed).toEqual([['5/cover.png', '5/gallery/a.jpg', '5/gallery/b.png']]);
   });
 
   it('hides events that belong to someone else', async () => {
