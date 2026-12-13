@@ -1,158 +1,143 @@
 # Event Finder
 
-**Find your next good time.** Event Finder brings local concerts, markets, meetups and workshops into one place, so people stop hearing about events the day after they happen. Anyone can browse and filter what's on, and verified organizers build trust in what's listed.
-
 ![Event Finder homepage, with a "Find your next good time" headline, filters, and a grid of upcoming event cards](docs/images/homepage.png)
 
-## Features
+Event Finder is a web app for finding local events. It has a React frontend (repository root), a Next.js API backend (`backend/`), and a Supabase database (`supabase/`). This guide gets it running on your computer so you can assess it.
 
-**For everyone**
+## Requirements
 
-- Browse upcoming events, with search and filters for Today, This Week, Free and Accessible
-- See event details, including price, ages, accessibility and transportation
+- **Node.js 20.19 or newer** (or 22.12 or newer). Check with `node --version`.
+- **npm** (comes with Node.js).
+- A free **Supabase** account at [supabase.com](https://supabase.com), for the database and user accounts.
 
-**With an account**
+## 1. Install
 
-- Save events and RSVP, then find them on your profile
-- Submit events for review
-- Apply to become a verified organizer, and apply again if a request is rejected
-
-**For admins**
-
-- Approve or reject organizer applications, with an optional reason
-- Approve or reject submitted events
-
-Access rules are enforced in the database with row-level security, so users can't approve their own events or give themselves extra permissions.
-
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React 19, React Router, Vite |
-| Backend | Next.js 16 (API routes), TypeScript |
-| Database and accounts | Supabase (PostgreSQL, Auth, row-level security) |
-| Testing | Vitest, Testing Library, Node test runner |
-
-```text
-Browser (React + Vite)  ->  API (Next.js, /api/*)  ->  Supabase (database and auth)
+```bash
+git clone https://github.com/arushi32588/320-Event-Finder.git
 ```
 
-## Getting started
+```bash
+cd 320-Event-Finder
+```
 
-### Prerequisites
+Install the frontend, then the backend:
 
-- Node.js 20.19+ or 22.12+
-- A [Supabase](https://supabase.com) project, unless you only want to browse sample events
-
-### 1. Set up the database
-
-In the Supabase SQL editor, run `supabase/schema.sql`, then every file in `supabase/migrations/` in filename order.
-
-### 2. Start the backend
-
-```sh
-cd backend
+```bash
 npm install
-cp .env.example .env.local
+```
+
+```bash
+npm --prefix backend install
+```
+
+If `npm install` fails with an error mentioning `edgesOut` (a known npm 10.9 bug), run `npx -y npm@11 install` in that folder instead.
+
+## 2. Set up the database
+
+1. In the Supabase dashboard, click **New project** and wait for it to be ready.
+2. Open **SQL Editor**. Run `supabase/schema.sql` first, then **every file in `supabase/migrations/` in filename order** (oldest first). Paste each file's contents, click **Run**, and check it says "Success" before moving on. Order matters, and no file can be skipped.
+3. Go to **Authentication → Sign In / Providers**, switch **Confirm email** off, and click **Save changes**. Otherwise new accounts must confirm by email, and Supabase's built-in email only sends about 2 emails per hour.
+
+## 3. Configure the backend
+
+1. In the Supabase dashboard, copy:
+   - the **Project URL**: **Project Settings → Data API**
+   - the **publishable key** (starts with `sb_publishable_`): **Project Settings → API Keys**. On older dashboards both are under **Project Settings → API**, and the key is called `anon` `public`.
+2. Create the backend's settings file:
+
+   ```bash
+   cp backend/.env.example backend/.env.local
+   ```
+
+3. Put the two values in `backend/.env.local`:
+
+   ```text
+   SUPABASE_URL=https://your-project-id.supabase.co
+   SUPABASE_ANON_KEY=sb_publishable_your-key
+   ```
+
+**Use only the publishable (anon) key.** Never use the secret or `service_role` key here, because it bypasses the database's access rules.
+
+## 4. Run
+
+The app needs **two terminals running at the same time**.
+
+**Terminal 1: backend** (from `320-Event-Finder`):
+
+```bash
+cd backend && npm run dev
+```
+
+It runs on http://localhost:3000. Open http://localhost:3000/api/health to check: it should show `"supabase":"configured"`.
+
+**Terminal 2: frontend** (from `320-Event-Finder`):
+
+```bash
 npm run dev
 ```
 
-Add your project's URL and publishable (anon) key to `backend/.env.local`. Never use the secret or `service_role` key here, because it bypasses row-level security.
+Open **http://localhost:5173** in your browser. The frontend forwards all `/api` requests to the backend.
 
-| Variable | Where to find it |
-| --- | --- |
-| `SUPABASE_URL` | Supabase dashboard, Project Settings > API |
-| `SUPABASE_ANON_KEY` | Supabase dashboard, Project Settings > API |
+If port 3000 is already in use, start the backend with `npx next dev --port 3001` (in `backend/`), and the frontend with `API_PROXY_TARGET=http://localhost:3001 npm run dev`.
 
-Without these, the API serves sample events, and account features return "not configured".
+## 5. Create accounts and content to assess
 
-### 3. Start the frontend
+1. **Sign up** in the app (**Log in → Create account**). Create two accounts: one to use as a regular user, and one to make an admin.
+2. **Make one account an admin**: in the Supabase **SQL Editor**, run this with that account's email, then log out and back in. An **Admin** link appears in the top bar.
 
-In a second terminal, from the repository root:
+   ```sql
+   UPDATE public.users SET role = 'admin' WHERE email = 'admin-account@yourmail.com';
+   ```
 
-```sh
-npm install
-npm run dev
+3. **Add events.** A new database has none. Either:
+   - submit an event as the regular user (**Submit Event**), then approve it as the admin (**Admin → Event Approvals → Approve**), or
+   - run this in the SQL Editor for three sample events:
+
+   ```sql
+   INSERT INTO public.events
+     (title, description, location, start_time, end_time, price_cents, ages, accessibility, transportation, source, approval_status)
+   VALUES
+     ('Community Movie Night', 'Bring a blanket for a family-friendly film outdoors.', 'Town Common',
+      now() + interval '3 days', now() + interval '3 days 2 hours', 0, 'All ages', 'Wheelchair accessible', 'Bus / Walk / Parking', 'admin', 'approved'),
+     ('Jazz Evening', 'Local trio playing standards and originals.', 'The Drake',
+      now() + interval '6 days', now() + interval '6 days 3 hours', 1500, '21+', NULL, 'Walk / Parking', 'admin', 'approved'),
+     ('Winter Craft Workshop', 'Make ornaments and cards. All supplies included.', 'Public Library',
+      now() + interval '10 days', now() + interval '10 days 2 hours', 1000, 'All ages', 'Wheelchair accessible', 'Bus / Walk', 'admin', 'approved');
+   ```
+
+## 6. Test
+
+The frontend and backend tests use fake API and database clients, so they need no Supabase keys.
+
+Frontend tests (from `320-Event-Finder`):
+
+```bash
+npx vitest run
 ```
 
-Open the URL Vite prints. It forwards `/api/*` requests to the backend on port 3000. If that port is taken, run the backend on another one and point the frontend at it:
+Backend tests and type check:
 
-```sh
-API_PROXY_TARGET=http://localhost:3001 npm run dev
+```bash
+npm --prefix backend test
 ```
 
-### 4. Create an admin (optional)
-
-Sign up in the app, then set that user's `role` to `admin` in the Supabase `users` table.
-
-## Testing
-
-```sh
-npm test                   # frontend
-npm --prefix backend test  # backend API
+```bash
+npm --prefix backend run typecheck
 ```
 
-The frontend and backend tests use fake API and Supabase clients, so they need no credentials.
+**Optional database tests** run against a real Supabase project and create temporary users, so use a test project only. Create `supabase/.env` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, then run:
 
-The database tests in `supabase/tests/` run against a real Supabase project and create temporary users, so they need the service role key. Put `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `supabase/.env`, then run:
-
-```sh
+```bash
 npm --prefix supabase install
+```
+
+```bash
 npm run test:schema
 ```
 
-They're skipped if those variables are missing. Use a development project, and never commit that key.
+## Good to know
 
-## Project structure
-
-```text
-.
-├── src/                 React frontend
-│   ├── components/      Layout and event posters
-│   ├── lib/             API client and login state
-│   └── pages/           One component and stylesheet per page
-├── backend/             Next.js API
-│   ├── src/app/api/     Routes
-│   ├── src/lib/         Business logic and Supabase queries
-│   └── tests/           API tests
-├── supabase/
-│   ├── schema.sql       Base tables
-│   ├── migrations/      Later changes, run in filename order
-│   └── tests/           Database tests
-└── docs/                Design specs and images
-```
-
-The API endpoints are documented in the [backend README](backend/README.md).
-
-## Pages
-
-| Route | Page | Access |
-| --- | --- | --- |
-| `/` | Home, with filters and search (`/?q=jazz`) | Everyone |
-| `/events/:id` | Event details, Save and RSVP | Everyone |
-| `/login`, `/signup` | Log in, create an account | Everyone |
-| `/profile` | Profile, saved events, RSVPs, submitted events | Logged in |
-| `/saved` | Saved events | Logged in |
-| `/events/new` | Submit an event | Logged in |
-| `/organizer/verify` | Apply to be a verified organizer | Logged in |
-| `/admin` | Review organizer requests and events | Admins |
-
-## Project status
-
-Event Finder is in active development and isn't deployed yet.
-
-**Planned:**
-
-- Event map
-- Google sign-in and password reset
-- File uploads for organizer verification
-- Age, category and indoor/outdoor filters
-- Hiding past events from Home
-- Messaging between attendees and organizers
-- Admin user management and reports
-
-**For deployment:** the `/api` proxy only runs in development, and the frontend calls relative `/api` paths. Production hosting has to serve the frontend and API from the same origin, or forward `/api` to the backend. It also needs to fall back to `index.html` so direct visits to frontend routes work.
-
-## Team
-
-Built by Team BlueBird: Adam Lubomirski, Arushi Agrawal (manager), Aryaman Goenka, Edelson Garcia, Kaustubha Vohra, Mariia Palamarchuk, Rudra Patel and Urvi Gupta.
+- **Without Supabase keys**, the backend still runs with three built-in sample events, but sign-up, login and everything else that saves data is unavailable.
+- **Free Supabase projects pause** after about a week of inactivity. If the backend suddenly can't connect, open the project in the dashboard and click **Restore project**.
+- **Not yet connected:** the Organization page and the Admin **Imported Events** and **Reports** tabs show sample data, marked "Showing sample data…" on screen.
+- Every API endpoint is documented in [`backend/README.md`](backend/README.md).
