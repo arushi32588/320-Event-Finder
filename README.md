@@ -1,5 +1,7 @@
 # Event Finder
 
+![Event Finder homepage, with a "Find your next good time" headline, filters, and a grid of upcoming event cards](docs/images/homepage.png)
+
 Event Finder is a web app for finding local events. It has a React frontend (repository root), a Next.js API backend (`backend/`), and a Supabase database (`supabase/`). This guide gets it running on your computer so you can assess it.
 
 ## Requirements
