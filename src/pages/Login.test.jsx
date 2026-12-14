@@ -16,9 +16,11 @@ function renderLogin(initial = "/login") {
   return renderPage(
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<Login />} />
       <Route path="/" element={<h1>Home page</h1>} />
       <Route path="/saved" element={<h1>Saved page</h1>} />
       <Route path="/signup" element={<h1>Signup page</h1>} />
+      <Route path="/admin" element={<h1>Admin page</h1>} />
     </Routes>,
     { route: initial },
   );
@@ -149,6 +151,24 @@ describe("Login: links and keyboard", () => {
     expect(screen.getByRole("heading", { name: "Signup page" })).toBeInTheDocument();
   });
 
+  it("offers Admin sign in and switches to the admin login page", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole("link", { name: "Admin sign in" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Admin sign in" })).toBeInTheDocument();
+    expect(screen.getByText("Log in with an admin account to review events and requests.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create account" })).not.toBeInTheDocument();
+  });
+
+  it("offers User sign in on the admin page and switches back", async () => {
+    const user = userEvent.setup();
+    renderLogin("/admin/login");
+    expect(screen.getByRole("heading", { level: 1, name: "Admin sign in" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "User sign in" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create account" })).toBeInTheDocument();
+  });
+
   it("Tab moves through the form in a sensible order", async () => {
     const user = userEvent.setup();
     renderLogin();
@@ -160,5 +180,17 @@ describe("Login: links and keyboard", () => {
     expect(screen.getByRole("checkbox", { name: "Remember me" })).toHaveFocus();
     await user.tab();
     expect(submit()).toHaveFocus();
+  });
+});
+
+describe("Login: admin sign in", () => {
+  it("goes to the admin page after a successful admin login", async () => {
+    mockApi(success);
+    const user = userEvent.setup();
+    renderLogin("/admin/login");
+    await user.type(emailField(), "admin@example.org");
+    await user.type(passwordField(), "secret-pass");
+    await user.click(submit());
+    expect(await screen.findByRole("heading", { name: "Admin page" })).toBeInTheDocument();
   });
 });
