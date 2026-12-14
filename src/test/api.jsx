@@ -19,7 +19,11 @@ export function mockApi(routes) {
       method,
       path: parsed.pathname,
       params: parsed.searchParams,
-      body: options.body ? JSON.parse(options.body) : undefined,
+      body: options.body instanceof FormData
+        ? options.body
+        : options.body
+          ? JSON.parse(options.body)
+          : undefined,
       token: options.headers?.Authorization?.replace('Bearer ', ''),
     };
     calls.push(call);
