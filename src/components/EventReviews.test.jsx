@@ -64,12 +64,19 @@ describe("EventReviews", () => {
     ).toBeInTheDocument();
   });
 
-  it("falls back to sample feedback, with a note, while the backend route is missing", async () => {
-    show({ "GET /api/events/1/reviews": fail(404, "Not found") });
-    expect(
-      await screen.findByText(/Showing sample feedback/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Jordan P.")).toBeInTheDocument();
+  it("does not replace missing backend feedback with sample data", async () => {
+    show({
+      ...loggedInRoutes(),
+      "GET /api/events/1/reviews": fail(404, "Not found"),
+      "POST /api/events/1/reviews": fail(404, "Feedback is unavailable."),
+    });
+    expect(await screen.findByText("Feedback is unavailable for this event.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit feedback" })).toBeInTheDocument();
+    expect(screen.queryByText("Jordan P.")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText("5 stars"));
+    await userEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Feedback is unavailable.");
   });
 
   it("asks logged-out visitors to log in instead of showing the form", async () => {
@@ -185,21 +192,28 @@ describe("EventReviews", () => {
     expect(screen.queryByRole("button", { name: "Submit feedback" })).not.toBeInTheDocument();
   });
 
-  it("adds feedback on this page only while the backend route is missing", async () => {
+  it("keeps the feedback form available when loading reviews fails and still posts to the backend", async () => {
     const { callsTo } = show({
       ...loggedInRoutes(),
-      "GET /api/events/1/reviews": fail(404, "Not found"),
+      "GET /api/events/1/reviews": fail(500, "Backend unavailable"),
+      "POST /api/events/1/reviews": {
+        review: {
+          id: "r3",
+          authorName: "Maya Fox",
+          rating: 5,
+          comment: "Persisted review",
+          createdAt: "2026-10-19T14:00:00Z",
+        },
+      },
     });
-    await screen.findByText(/Showing sample feedback/);
+    await screen.findByText("Feedback could not be loaded right now.");
+    expect(screen.getByRole("button", { name: "Submit feedback" })).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("5 stars"));
-    await userEvent.type(
-      screen.getByLabelText("Comment (optional)"),
-      "Local one",
-    );
+    await userEvent.type(screen.getByLabelText("Comment (optional)"), "Persisted review");
     await userEvent.click(
       screen.getByRole("button", { name: "Submit feedback" }),
     );
-    expect(await screen.findByText("Local one")).toBeInTheDocument();
-    expect(callsTo("POST", "/api/events/1/reviews")).toHaveLength(0);
+    expect(await screen.findByText("Persisted review")).toBeInTheDocument();
+    expect(callsTo("POST", "/api/events/1/reviews")).toHaveLength(1);
   });
 });

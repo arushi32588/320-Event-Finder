@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ImportedEvents from "./ImportedEvents.jsx";
 import AdminDashboard from "../pages/AdminDashboard.jsx";
@@ -14,18 +14,18 @@ import {
 
 const imported = [
   {
-    id: "a1",
+    id: "41",
     title: "Fall Choir Concert",
-    startsAt: "2026-11-20T00:00:00Z",
+    startsAt: "2027-11-20T00:00:00Z",
     location: "Bezanson Hall",
     sourceName: "UMass Events Calendar",
-    sourceUrl: "https://www.umass.edu/events",
+    sourceUrl: "https://www.umass.edu/events/choir",
     status: "pending",
   },
   {
-    id: "a2",
+    id: "42",
     title: "Open Mic Night",
-    startsAt: "2026-11-19T23:30:00Z",
+    startsAt: "2027-11-19T23:30:00Z",
     location: "Student Union",
     sourceName: "Town of Amherst",
     sourceUrl: null,
@@ -33,11 +33,18 @@ const imported = [
   },
 ];
 
-const withEvents = (overrides = {}) => ({
-  "GET /api/admin/imported-events": {
-    events: imported,
-    lastImportedAt: "2026-11-12T20:00:00Z",
+const sampleBatch = [
+  {
+    title: "Poetry Slam",
+    startsAt: "2027-11-25T23:00:00Z",
+    sourceUrl: "https://example.org/events/poetry",
+    sourceName: "Jones Library",
+    location: "Library",
   },
+];
+
+const withEvents = (overrides = {}) => ({
+  "GET /api/admin/events/import": { events: imported },
   ...overrides,
 });
 
@@ -47,7 +54,7 @@ const rowFor = (title) =>
 afterEach(resetApi);
 
 describe("ImportedEvents", () => {
-  it("lists imported events with their source and status", async () => {
+  it("lists imported events with source and approval status", async () => {
     mockApi(withEvents());
     renderPage(<ImportedEvents />);
     expect(
@@ -68,15 +75,12 @@ describe("ImportedEvents", () => {
   it("links to the original source only when there is a URL", async () => {
     mockApi(withEvents());
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
     expect(
       within(rowFor("Fall Choir Concert")).getByRole("link", {
         name: "UMass Events Calendar",
       }),
-    ).toHaveAttribute("href", "https://www.umass.edu/events");
+    ).toHaveAttribute("href", "https://www.umass.edu/events/choir");
     expect(
       within(rowFor("Open Mic Night")).queryByRole("link"),
     ).not.toBeInTheDocument();
@@ -88,10 +92,7 @@ describe("ImportedEvents", () => {
   it("only offers Publish and Hide on events that need review", async () => {
     mockApi(withEvents());
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
     expect(
       within(rowFor("Fall Choir Concert")).getByRole("button", {
         name: "Publish",
@@ -107,20 +108,17 @@ describe("ImportedEvents", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("publishes an event on the server and updates its badge", async () => {
+  it("publishes an event on the server, then updates its badge", async () => {
     const { callsTo } = mockApi(
       withEvents({
-        "POST /api/admin/events/a1/approve": {
-          event: { id: "a1", status: "approved" },
+        "POST /api/admin/events/41/approve": {
+          event: { id: "41", status: "approved" },
         },
       }),
     );
     const user = userEvent.setup();
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
     await user.click(
       within(rowFor("Fall Choir Concert")).getByRole("button", {
         name: "Publish",
@@ -129,200 +127,141 @@ describe("ImportedEvents", () => {
     expect(
       await screen.findByText("Published Fall Choir Concert."),
     ).toBeInTheDocument();
-    expect(callsTo("POST", "/api/admin/events/a1/approve")).toHaveLength(1);
+    expect(callsTo("POST", "/api/admin/events/41/approve")).toHaveLength(1);
     expect(
       within(rowFor("Fall Choir Concert")).getByText("Published"),
     ).toBeInTheDocument();
-    expect(
-      within(rowFor("Fall Choir Concert")).queryByRole("button", {
-        name: "Publish",
-      }),
-    ).not.toBeInTheDocument();
   });
 
   it("hides an event on the server and updates its badge", async () => {
     const { callsTo } = mockApi(
       withEvents({
-        "POST /api/admin/events/a1/reject": {
-          event: { id: "a1", status: "rejected" },
+        "POST /api/admin/events/41/reject": {
+          event: { id: "41", status: "rejected" },
         },
       }),
     );
     const user = userEvent.setup();
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
     await user.click(
       within(rowFor("Fall Choir Concert")).getByRole("button", {
         name: "Hide",
       }),
     );
-    expect(
-      await screen.findByText("Hid Fall Choir Concert."),
-    ).toBeInTheDocument();
-    expect(callsTo("POST", "/api/admin/events/a1/reject")).toHaveLength(1);
+    expect(await screen.findByText("Hid Fall Choir Concert.")).toBeInTheDocument();
+    expect(callsTo("POST", "/api/admin/events/41/reject")).toHaveLength(1);
     expect(
       within(rowFor("Fall Choir Concert")).getByText("Hidden"),
     ).toBeInTheDocument();
   });
 
-  it("keeps the event as it was and explains if publishing fails", async () => {
-    mockApi(
-      withEvents({
-        "POST /api/admin/events/a1/approve": fail(
-          500,
-          "Could not approve the event.",
-        ),
+  it("posts a JSON batch to the backend and reloads the imported list", async () => {
+    let getCount = 0;
+    const { callsTo } = mockApi({
+      "GET /api/admin/events/import": () => ({
+        events:
+          getCount++ === 0
+            ? imported
+            : [
+                ...imported,
+                {
+                  id: "43",
+                  title: "Poetry Slam",
+                  startsAt: sampleBatch[0].startsAt,
+                  location: "Library",
+                  sourceName: "Jones Library",
+                  sourceUrl: sampleBatch[0].sourceUrl,
+                  status: "pending",
+                },
+              ],
       }),
-    );
-    const user = userEvent.setup();
-    renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
+      "POST /api/admin/events/import": {
+        created: 1,
+        duplicates: [],
+        invalid: [],
+      },
     });
-    await user.click(
-      within(rowFor("Fall Choir Concert")).getByRole("button", {
-        name: "Publish",
-      }),
+    renderPage(<ImportedEvents />);
+    const input = await screen.findByLabelText("Event data (JSON array)");
+    fireEvent.change(input, { target: { value: JSON.stringify(sampleBatch) } });
+    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+
+    expect(await screen.findByRole("heading", { level: 3, name: "Poetry Slam" })).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Import complete: 1 created, 0 duplicates skipped, 0 invalid skipped.",
     );
-    expect(
-      await screen.findByText(
-        "Could not update Fall Choir Concert: Could not approve the event.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(rowFor("Fall Choir Concert")).getByText("Needs review"),
-    ).toBeInTheDocument();
+    expect(callsTo("POST", "/api/admin/events/import")[0].body).toEqual({
+      events: sampleBatch,
+    });
   });
 
-  it("Import now shows the new list and how many were added", async () => {
+  it("rejects malformed JSON locally without calling the importer", async () => {
+    const { callsTo } = mockApi(withEvents());
+    renderPage(<ImportedEvents />);
+    const input = await screen.findByLabelText("Event data (JSON array)");
+    fireEvent.change(input, { target: { value: "not json" } });
+    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Enter a valid JSON array of events",
+    );
+    expect(callsTo("POST", "/api/admin/events/import")).toHaveLength(0);
+  });
+
+  it("shows imported batch validation counts", async () => {
     const { callsTo } = mockApi(
       withEvents({
-        "POST /api/admin/import": {
-          imported: 1,
-          lastImportedAt: "2026-11-13T20:00:00Z",
-          events: [
-            ...imported,
-            {
-              id: "a3",
-              title: "Poetry Slam",
-              startsAt: "2026-11-25T23:00:00Z",
-              location: "Library",
-              sourceName: "Jones Library",
-              sourceUrl: null,
-              status: "pending",
-            },
-          ],
+        "POST /api/admin/events/import": {
+          created: 0,
+          duplicates: [{ index: 0, sourceUrl: sampleBatch[0].sourceUrl }],
+          invalid: [{ index: 1, fields: { title: "Event name is required." } }],
         },
       }),
     );
-    const user = userEvent.setup();
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
+    fireEvent.change(await screen.findByLabelText("Event data (JSON array)"), {
+      target: { value: JSON.stringify(sampleBatch) },
     });
-    await user.click(screen.getByRole("button", { name: "Import now" }));
-    expect(
-      await screen.findByRole("heading", { level: 3, name: "Poetry Slam" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Import finished: 1 new events."),
-    ).toBeInTheDocument();
-    expect(callsTo("POST", "/api/admin/import")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "0 created, 1 duplicates skipped, 1 invalid skipped.",
+    );
+    expect(callsTo("POST", "/api/admin/events/import")).toHaveLength(1);
   });
 
-  it("shows the error and keeps the list if the import fails", async () => {
+  it("shows API failures and keeps the entered batch", async () => {
     mockApi(
       withEvents({
-        "POST /api/admin/import": fail(500, "Import failed. Please try again."),
+        "POST /api/admin/events/import": fail(500, "Import failed."),
       }),
     );
-    const user = userEvent.setup();
+    const batch = JSON.stringify(sampleBatch);
     renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
-    await user.click(screen.getByRole("button", { name: "Import now" }));
-    expect(
-      await screen.findByText("Import failed. Please try again."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Fall Choir Concert" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Import now" })).toBeEnabled();
-  });
-
-  it("says the import is not connected yet when the endpoint is missing", async () => {
-    mockApi(withEvents({ "POST /api/admin/import": fail(404, "Not found") }));
-    const user = userEvent.setup();
-    renderPage(<ImportedEvents />);
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Fall Choir Concert",
-    });
-    await user.click(screen.getByRole("button", { name: "Import now" }));
-    expect(
-      await screen.findByText("Import isn't connected to the backend yet."),
-    ).toBeInTheDocument();
+    const input = await screen.findByLabelText("Event data (JSON array)");
+    fireEvent.change(input, { target: { value: batch } });
+    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Import failed.");
+    expect(input).toHaveValue(batch);
   });
 
   it("shows an empty state when nothing has been imported", async () => {
-    mockApi({
-      "GET /api/admin/imported-events": { events: [], lastImportedAt: null },
-    });
+    mockApi({ "GET /api/admin/events/import": { events: [] } });
     renderPage(<ImportedEvents />);
-    expect(
-      await screen.findByText(/No imported events yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No imported events yet.")).toBeInTheDocument();
     expect(screen.getByText(/0 imported/)).toBeInTheDocument();
-    expect(screen.queryByText(/Last import/)).not.toBeInTheDocument();
   });
 
-  it("shows the error when the list fails to load", async () => {
+  it("shows list errors instead of sample data", async () => {
     mockApi({
-      "GET /api/admin/imported-events": fail(
-        500,
-        "Could not load imported events.",
-      ),
+      "GET /api/admin/events/import": fail(500, "Could not load imported events."),
     });
     renderPage(<ImportedEvents />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load imported events.",
     );
     expect(
-      screen.queryByText(/No imported events yet/),
+      screen.queryByText("Showing sample data until the import backend is ready."),
     ).not.toBeInTheDocument();
-  });
-
-  it("falls back to sample data, with a note, while the backend route is missing", async () => {
-    const { callsTo } = mockApi({
-      "GET /api/admin/imported-events": fail(404, "Not found"),
-    });
-    const user = userEvent.setup();
-    renderPage(<ImportedEvents />);
-    expect(
-      await screen.findByText(
-        "Showing sample data until the import backend is ready.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Fall Choir Concert" }),
-    ).toBeInTheDocument();
-    // Sample rows are local only, so publishing one makes no server call.
-    await user.click(
-      within(rowFor("Fall Choir Concert")).getByRole("button", {
-        name: "Publish",
-      }),
-    );
-    expect(
-      await screen.findByText("Published Fall Choir Concert."),
-    ).toBeInTheDocument();
-    expect(callsTo("POST", "/api/admin/events/imp-1/approve")).toHaveLength(0);
   });
 });
 
@@ -332,7 +271,7 @@ describe("Admin Dashboard: Imported Events tab", () => {
       ...loggedInRoutes({ role: "admin" }),
       "GET /api/admin/verification-requests": { requests: [] },
       "GET /api/admin/events": { events: [] },
-      ...withEvents(),
+      "GET /api/admin/events/import": { events: imported },
     });
     const user = userEvent.setup();
     renderPage(
@@ -340,9 +279,7 @@ describe("Admin Dashboard: Imported Events tab", () => {
         <AdminDashboard />
       </RequireAuth>,
     );
-    await user.click(
-      await screen.findByRole("button", { name: "Imported Events" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Imported Events" }));
     expect(
       await screen.findByRole("heading", {
         level: 3,

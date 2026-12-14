@@ -1,60 +1,94 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
-import AdminReports from './AdminReports.jsx';
-import { fail, mockApi, renderPage, resetApi } from '../test/api.jsx';
+import { afterEach, describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import AdminReports from "./AdminReports.jsx";
+import { fail, mockApi, renderPage, resetApi } from "../test/api.jsx";
 
-const reports = {
-  totalUsers: 50,
-  organizers: 7,
-  pendingOrganizerRequests: 2,
-  pendingEvents: 5,
-  approvedEvents: 19,
-  totalRsvps: 130,
-};
+const reports = [
+  {
+    id: "3",
+    category: "spam",
+    details: "Fake giveaway",
+    status: "pending",
+    submittedAt: "2026-11-30T12:00:00Z",
+    event: { id: "9", title: "Free Pizza" },
+    reporter: { id: "user-2", name: "Sam Lee", email: "sam@umass.edu" },
+  },
+];
 
-const show = (routes) => {
-  mockApi(routes);
+const show = (overrides = {}) => {
+  const api = mockApi({
+    "GET /api/admin/user-reports": { reports },
+    ...overrides,
+  });
   renderPage(<AdminReports />);
+  return api;
 };
-const card = (label) => screen.getByText(label).closest('div');
 
 afterEach(resetApi);
 
-describe('AdminReports', () => {
-  it('shows each summary count in its own card', async () => {
-    show({ 'GET /api/admin/reports': { reports } });
-    expect(await screen.findByText('Total users')).toBeInTheDocument();
-    expect(within(card('Total users')).getByText('50')).toBeInTheDocument();
-    expect(within(card('Verified organizers')).getByText('7')).toBeInTheDocument();
-    expect(within(card('Pending organizer requests')).getByText('2')).toBeInTheDocument();
-    expect(within(card('Events awaiting approval')).getByText('5')).toBeInTheDocument();
-    expect(within(card('Published events')).getByText('19')).toBeInTheDocument();
-    expect(within(card('Total RSVPs')).getByText('130')).toBeInTheDocument();
+describe("AdminReports", () => {
+  it("loads event reports with event and reporter details", async () => {
+    show();
+    const report = within(await screen.findByRole("article"));
+    expect(report.getByRole("link", { name: "Free Pizza" })).toHaveAttribute(
+      "href",
+      "/events/9",
+    );
+    expect(report.getByText(/spam · Reported by Sam Lee/)).toBeInTheDocument();
+    expect(report.getByText("Fake giveaway")).toBeInTheDocument();
+    expect(report.getByText("pending")).toBeInTheDocument();
   });
 
-  it('shows 0 for a count the backend leaves out', async () => {
-    show({ 'GET /api/admin/reports': { reports: { totalUsers: 3 } } });
-    expect(await screen.findByText('Total users')).toBeInTheDocument();
-    expect(within(card('Total users')).getByText('3')).toBeInTheDocument();
-    expect(within(card('Total RSVPs')).getByText('0')).toBeInTheDocument();
+  it("resolves a report through the backend and removes it from the pending list", async () => {
+    const { callsTo } = show({
+      "POST /api/admin/user-reports/3/resolve": { report: { id: "3" } },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Resolve" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Resolved report for Free Pizza.",
+    );
+    expect(callsTo("POST", "/api/admin/user-reports/3/resolve")).toHaveLength(1);
+    expect(await screen.findByText("No pending event reports.")).toBeInTheDocument();
   });
 
-  it('does not show the sample-data note for real data', async () => {
-    show({ 'GET /api/admin/reports': { reports } });
-    await screen.findByText('Total users');
-    expect(screen.queryByText(/sample data/)).not.toBeInTheDocument();
+  it("dismisses a report through the backend", async () => {
+    const { callsTo } = show({
+      "POST /api/admin/user-reports/3/dismiss": { report: { id: "3" } },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Dismissed report for Free Pizza.",
+    );
+    expect(callsTo("POST", "/api/admin/user-reports/3/dismiss")).toHaveLength(1);
   });
 
-  it('shows the error when the report fails to load', async () => {
-    show({ 'GET /api/admin/reports': fail(500, 'Could not load reports.') });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load reports.');
-    expect(screen.queryByText('Total users')).not.toBeInTheDocument();
+  it("requests the selected report status", async () => {
+    const { calls } = show();
+    const user = userEvent.setup();
+    await screen.findByRole("article");
+    await user.selectOptions(screen.getByLabelText("Show reports"), "all");
+    expect(await screen.findByRole("article")).toBeInTheDocument();
+    expect(calls.at(-1).params.get("status")).toBe("all");
   });
 
-  it('falls back to sample data, with a note, while the backend route is missing', async () => {
-    show({ 'GET /api/admin/reports': fail(404, 'Not found') });
-    expect(await screen.findByText('Showing sample data until the reports backend is ready.')).toBeInTheDocument();
-    expect(screen.getByText('Total users')).toBeInTheDocument();
-    expect(within(card('Total users')).getByText('42')).toBeInTheDocument();
+  it("shows backend errors without sample reports", async () => {
+    show({ "GET /api/admin/user-reports": fail(500, "Could not load reports.") });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load reports.",
+    );
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("removes a report another admin has already reviewed", async () => {
+    show({
+      "POST /api/admin/user-reports/3/resolve": fail(409, "Already reviewed"),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Resolve" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Already reviewed");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 });

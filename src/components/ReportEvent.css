@@ -1,0 +1,70 @@
+.re-report {
+  margin-top: 16px;
+}
+
+.re-open,
+.re-cancel {
+  padding: 8px 12px;
+  background: var(--surface);
+  border: var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.re-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.re-form label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.re-form select,
+.re-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: #fff;
+  border: var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.re-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.re-submit {
+  padding: 9px 14px;
+  background: var(--accent);
+  border: var(--line);
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.re-submit:disabled,
+.re-cancel:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.re-status {
+  margin: 8px 0 0;
+  color: var(--leaf);
+  font-size: 14px;
+  font-weight: 600;
+}
