@@ -1,20 +1,13 @@
-// Event cover photos. Each function matches one planned backend route (see
-// docs/specs/2026-11-14-event-chat-and-cover-photos-design.md).
-//
-// MOCK: there is no upload backend yet, so uploads are kept in memory as object
-// URLs. They last while moving around the app but not after a reload. To connect
-// the backend, replace the bodies with the api(...) calls in the comments, and
-// make useEventImageUrl return event.imageUrl (the server then sets it).
+// Event cover photos. Uploads go to PUT/DELETE /api/me/events/:id/image; the
+// returned public URL is kept in memory so the current page updates right away,
+// and after a reload EventPoster falls back to event.imageUrl from the API.
 import { useSyncExternalStore } from 'react';
-import { ApiError } from './api.js';
+import { api, ApiError } from './api.js';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-const DELAY_MS = import.meta.env.MODE === 'test' ? 0 : 400;
-const wait = () => new Promise((resolve) => setTimeout(resolve, DELAY_MS));
-
-// The same rules the backend will apply. Returns an error message, or null.
+// The same rules the backend applies. Returns an error message, or null.
 export function validateImage(file) {
   if (!file) return 'Choose a photo.';
   if (!IMAGE_TYPES.includes(file.type)) return 'Use a JPEG, PNG or WebP image.';
@@ -25,14 +18,14 @@ export function validateImage(file) {
   return null;
 }
 
-// eventId -> object URL, or null once removed.
+// eventId -> latest uploaded URL for this page session, or null once removed.
 const uploads = new Map();
 const listeners = new Set();
 
 function store(eventId, url) {
   const key = String(eventId);
   const old = uploads.get(key);
-  if (old) URL.revokeObjectURL(old);
+  if (typeof old === 'string' && old.startsWith('blob:')) URL.revokeObjectURL(old);
   uploads.set(key, url);
   listeners.forEach((listener) => listener());
 }
@@ -42,9 +35,11 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-// Tests start each case with no uploads.
+// Tests start each case with no in-session uploads.
 export function resetMockImages() {
-  uploads.forEach((url) => url && URL.revokeObjectURL(url));
+  uploads.forEach((url) => {
+    if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+  });
   uploads.clear();
   listeners.forEach((listener) => listener());
 }
@@ -53,15 +48,16 @@ export function resetMockImages() {
 export async function uploadEventImage(eventId, file) {
   const error = validateImage(file);
   if (error) throw new ApiError(error, 400);
-  await wait();
-  const imageUrl = URL.createObjectURL(file);
+  const body = new FormData();
+  body.append('image', file);
+  const { imageUrl } = await api(`/api/me/events/${eventId}/image`, { method: 'PUT', body });
   store(eventId, imageUrl);
   return imageUrl;
 }
 
 // DELETE /api/me/events/:id/image -> { imageUrl: null }
 export async function removeEventImage(eventId) {
-  await wait();
+  await api(`/api/me/events/${eventId}/image`, { method: 'DELETE' });
   store(eventId, null);
 }
 

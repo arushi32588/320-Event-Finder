@@ -16,6 +16,16 @@ describe('api', () => {
     expect(calls[0].token).toBe('abc');
   });
 
+  it('sends FormData without forcing a JSON content type', async () => {
+    setSession({ accessToken: 'abc', refreshToken: 'r' }, false);
+    const form = new FormData();
+    form.append('image', new File(['x'], 'photo.png', { type: 'image/png' }));
+    const { calls, fetchMock } = mockApi({ 'PUT /api/x': { imageUrl: 'https://example.org/p.png' } });
+    expect(await api('/api/x', { method: 'PUT', body: form })).toEqual({ imageUrl: 'https://example.org/p.png' });
+    expect(calls[0].body).toBe(form);
+    expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
+  });
+
   it('sends no token when logged out', async () => {
     const { calls } = mockApi({ 'GET /api/x': {} });
     await api('/api/x');
