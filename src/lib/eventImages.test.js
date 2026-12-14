@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { setSession } from './api.js';
 import { MAX_IMAGE_BYTES, removeEventImage, resetMockImages, uploadEventImage, useEventImageUrl, validateImage } from './eventImages.js';
+import { mockApi, resetApi } from '../test/api.jsx';
 
 const photo = (type = 'image/png', size = 1000) => {
   const file = new File(['x'], 'photo.png', { type });
@@ -8,7 +10,10 @@ const photo = (type = 'image/png', size = 1000) => {
   return file;
 };
 
-afterEach(resetMockImages);
+afterEach(() => {
+  resetMockImages();
+  resetApi();
+});
 
 describe('validateImage', () => {
   it.each(['image/jpeg', 'image/png', 'image/webp'])('accepts %s', (type) => {
@@ -26,21 +31,31 @@ describe('validateImage', () => {
   });
 });
 
-describe('uploads (mock)', () => {
-  it('shows an uploaded photo instead of the event’s own, and none once removed', async () => {
+describe('uploads', () => {
+  it('saves the public URL from the backend and clears it on remove', async () => {
+    setSession({ accessToken: 'token-1', refreshToken: 'refresh-1', expiresAt: 1 }, false);
+    const { calls } = mockApi({
+      'PUT /api/me/events/7/image': { imageUrl: 'https://example.org/new.png' },
+      'DELETE /api/me/events/7/image': { imageUrl: null },
+    });
     const event = { id: '7', imageUrl: 'https://example.org/old.jpg' };
     const { result } = renderHook(() => useEventImageUrl(event));
     expect(result.current).toBe('https://example.org/old.jpg');
 
+    const file = photo();
     let url;
     await act(async () => {
-      url = await uploadEventImage('7', photo());
+      url = await uploadEventImage('7', file);
     });
-    expect(url).toMatch(/^blob:/);
-    expect(result.current).toBe(url);
+    expect(url).toBe('https://example.org/new.png');
+    expect(result.current).toBe('https://example.org/new.png');
+    expect(calls[0]).toMatchObject({ method: 'PUT', path: '/api/me/events/7/image', token: 'token-1' });
+    expect(calls[0].body).toBeInstanceOf(FormData);
+    expect(calls[0].body.get('image')).toBe(file);
 
     await act(() => removeEventImage('7'));
     expect(result.current).toBeNull();
+    expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/api/me/events/7/image' });
   });
 
   it('refuses a bad file with a 400', async () => {

@@ -166,8 +166,8 @@ describe('Profile: change a submitted event’s photo', () => {
   const mine = { id: '9', title: 'My Party', status: 'pending', startsAt: '2099-01-01T00:00:00Z', imageUrl: null };
   const withPhoto = { ...mine, imageUrl: 'https://example.org/party.jpg' };
   const photo = () => new File(['x'], 'party.png', { type: 'image/png' });
-  const openDialog = async (user, event = mine) => {
-    mockApi(routes({}, { 'GET /api/me/events': { events: [event] } }));
+  const openDialog = async (user, event = mine, extra = {}) => {
+    mockApi(routes({}, { 'GET /api/me/events': { events: [event] }, ...extra }));
     show();
     await user.click(await screen.findByRole('button', { name: 'Change photo for My Party' }));
     return screen.getByRole('dialog', { name: 'Cover photo' });
@@ -185,19 +185,23 @@ describe('Profile: change a submitted event’s photo', () => {
 
   it('uploads a new photo and shows it on the card', async () => {
     const user = userEvent.setup();
-    const dialog = await openDialog(user);
+    const dialog = await openDialog(user, mine, {
+      'PUT /api/me/events/9/image': { imageUrl: 'https://example.org/uploaded.png' },
+    });
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     await user.upload(within(dialog).getByLabelText(/Photo/), photo());
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const card = screen.getByRole('link', { name: /My Party/ });
-    expect(card.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+    expect(card.querySelector('img')).toHaveAttribute('src', 'https://example.org/uploaded.png');
   });
 
   it('removes an existing photo', async () => {
     const remove = vi.spyOn(images, 'removeEventImage');
     const user = userEvent.setup();
-    const dialog = await openDialog(user, withPhoto);
+    const dialog = await openDialog(user, withPhoto, {
+      'DELETE /api/me/events/9/image': { imageUrl: null },
+    });
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(remove).toHaveBeenCalledWith('9');
