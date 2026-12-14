@@ -174,6 +174,7 @@ export async function listEvents(supabase: SupabaseClient, query: EventQuery, no
     .from('events')
     .select(EVENT_COLUMNS)
     .eq('approval_status', 'approved')
+    .eq('is_published', true)
     .order('start_time', { ascending: true });
 
   const term = sanitizeSearch(query.q);
@@ -202,6 +203,7 @@ export async function getEvent(supabase: SupabaseClient, id: string): Promise<Ev
     .select(EVENT_COLUMNS)
     .eq('id', id)
     .eq('approval_status', 'approved')
+    .eq('is_published', true)
     .maybeSingle();
   if (error) throw new Error(`Failed to load event ${id}: ${error.message}`);
   return data ? toEvent(data as unknown as EventRow) : null;

@@ -177,6 +177,7 @@ describe('listEvents', () => {
     expect(events.map((e) => e.id)).toEqual(['7']);
     expect(calls).toContainEqual(['from', ['events']]);
     expect(calls).toContainEqual(['eq', ['approval_status', 'approved']]);
+    expect(calls).toContainEqual(['eq', ['is_published', true]]);
     expect(calls).toContainEqual(['order', ['start_time', { ascending: true }]]);
     expect(calls.map(([method]) => method)).not.toContain('or');
   });
@@ -222,6 +223,7 @@ describe('getEvent', () => {
     expect((await getEvent(client, '7'))?.title).toBe('Hack Night');
     expect(calls).toContainEqual(['eq', ['id', '7']]);
     expect(calls).toContainEqual(['eq', ['approval_status', 'approved']]);
+    expect(calls).toContainEqual(['eq', ['is_published', true]]);
     expect(calls).toContainEqual(['maybeSingle', []]);
   });
 

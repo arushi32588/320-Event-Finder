@@ -75,6 +75,7 @@ async function loadApprovedEvent(
     .select(EVENT_SELECT)
     .eq('id', eventId)
     .eq('approval_status', 'approved')
+    .eq('is_published', true)
     .maybeSingle();
   if (error) throw new Error(`Failed to load event ${eventId}: ${error.message}`);
   return data ? toChatEvent(data as unknown as EventRow) : null;

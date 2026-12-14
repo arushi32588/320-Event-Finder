@@ -31,15 +31,15 @@ const imported = [
     sourceUrl: null,
     status: "approved",
   },
-];
-
-const sampleBatch = [
   {
-    title: "Poetry Slam",
-    startsAt: "2027-11-25T23:00:00Z",
-    sourceUrl: "https://example.org/events/poetry",
-    sourceName: "Jones Library",
-    location: "Library",
+    id: "43",
+    title: "Archived Panel",
+    startsAt: "2027-11-18T23:30:00Z",
+    location: "Campus Center",
+    sourceName: "UMass Events Calendar",
+    sourceUrl: null,
+    status: "approved",
+    isPublished: false,
   },
 ];
 
@@ -63,12 +63,15 @@ describe("ImportedEvents", () => {
         name: "Fall Choir Concert",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/2 imported/)).toHaveTextContent("1 need review");
+    expect(screen.getByText(/3 imported/)).toHaveTextContent("1 need review");
     expect(
       within(rowFor("Fall Choir Concert")).getByText("Needs review"),
     ).toBeInTheDocument();
     expect(
       within(rowFor("Open Mic Night")).getByText("Published"),
+    ).toBeInTheDocument();
+    expect(
+      within(rowFor("Archived Panel")).getByText("Unpublished"),
     ).toBeInTheDocument();
   });
 
@@ -156,7 +159,7 @@ describe("ImportedEvents", () => {
     ).toBeInTheDocument();
   });
 
-  it("posts a JSON batch to the backend and reloads the imported list", async () => {
+  it("starts an automatic import and reloads the imported list", async () => {
     let getCount = 0;
     const { callsTo } = mockApi({
       "GET /api/admin/events/import": () => ({
@@ -168,10 +171,10 @@ describe("ImportedEvents", () => {
                 {
                   id: "43",
                   title: "Poetry Slam",
-                  startsAt: sampleBatch[0].startsAt,
+                  startsAt: "2027-11-25T23:00:00Z",
                   location: "Library",
-                  sourceName: "Jones Library",
-                  sourceUrl: sampleBatch[0].sourceUrl,
+                  sourceName: "Town Events",
+                  sourceUrl: "https://example.org/events/poetry",
                   status: "pending",
                 },
               ],
@@ -180,68 +183,52 @@ describe("ImportedEvents", () => {
         created: 1,
         duplicates: [],
         invalid: [],
+        sourceName: "Town Events",
+        scanned: 1,
       },
     });
     renderPage(<ImportedEvents />);
-    const input = await screen.findByLabelText("Event data (JSON array)");
-    fireEvent.change(input, { target: { value: JSON.stringify(sampleBatch) } });
-    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
+    await userEvent.click(screen.getByRole("button", { name: "Import UMass events" }));
 
     expect(await screen.findByRole("heading", { level: 3, name: "Poetry Slam" })).toBeInTheDocument();
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Import complete: 1 created, 0 duplicates skipped, 0 invalid skipped.",
+      "Town Events import complete: 1 scanned, 1 created, 0 duplicates skipped, 0 invalid skipped.",
     );
-    expect(callsTo("POST", "/api/admin/events/import")[0].body).toEqual({
-      events: sampleBatch,
-    });
+    expect(callsTo("POST", "/api/admin/events/import")[0].body).toBeUndefined();
   });
 
-  it("rejects malformed JSON locally without calling the importer", async () => {
-    const { callsTo } = mockApi(withEvents());
-    renderPage(<ImportedEvents />);
-    const input = await screen.findByLabelText("Event data (JSON array)");
-    fireEvent.change(input, { target: { value: "not json" } });
-    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Enter a valid JSON array of events",
-    );
-    expect(callsTo("POST", "/api/admin/events/import")).toHaveLength(0);
-  });
-
-  it("shows imported batch validation counts", async () => {
+  it("shows skipped-event counts returned by the importer", async () => {
     const { callsTo } = mockApi(
       withEvents({
         "POST /api/admin/events/import": {
           created: 0,
-          duplicates: [{ index: 0, sourceUrl: sampleBatch[0].sourceUrl }],
+          duplicates: [{ index: 0, sourceUrl: "https://example.org/events/poetry" }],
           invalid: [{ index: 1, fields: { title: "Event name is required." } }],
+          sourceName: "Town Events",
+          scanned: 2,
         },
       }),
     );
     renderPage(<ImportedEvents />);
-    fireEvent.change(await screen.findByLabelText("Event data (JSON array)"), {
-      target: { value: JSON.stringify(sampleBatch) },
-    });
-    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
+    await userEvent.click(screen.getByRole("button", { name: "Import UMass events" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "0 created, 1 duplicates skipped, 1 invalid skipped.",
+      "Town Events import complete: 2 scanned, 0 created, 1 duplicates skipped, 1 invalid skipped.",
     );
     expect(callsTo("POST", "/api/admin/events/import")).toHaveLength(1);
   });
 
-  it("shows API failures and keeps the entered batch", async () => {
+  it("shows API failures", async () => {
     mockApi(
       withEvents({
         "POST /api/admin/events/import": fail(500, "Import failed."),
       }),
     );
-    const batch = JSON.stringify(sampleBatch);
     renderPage(<ImportedEvents />);
-    const input = await screen.findByLabelText("Event data (JSON array)");
-    fireEvent.change(input, { target: { value: batch } });
-    await userEvent.click(screen.getByRole("button", { name: "Import events" }));
+    await screen.findByRole("heading", { level: 3, name: "Fall Choir Concert" });
+    await userEvent.click(screen.getByRole("button", { name: "Import UMass events" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Import failed.");
-    expect(input).toHaveValue(batch);
   });
 
   it("shows an empty state when nothing has been imported", async () => {

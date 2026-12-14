@@ -8,6 +8,7 @@ export async function isApprovedEvent(supabase: SupabaseClient, eventId: string)
     .select('id')
     .eq('id', eventId)
     .eq('approval_status', 'approved')
+    .eq('is_published', true)
     .maybeSingle();
   if (error) throw new Error(`Failed to look up event ${eventId}: ${error.message}`);
   return data !== null;
@@ -42,6 +43,7 @@ export async function listSavedEvents(supabase: SupabaseClient, userId: string):
     .select(`id, events!inner ( ${EVENT_COLUMNS} )`)
     .eq('user_id', userId)
     .eq('events.approval_status', 'approved')
+    .eq('events.is_published', true)
     .order('id', { ascending: false });
   if (error) throw new Error(`Failed to load saved events: ${error.message}`);
   return (data as unknown as Array<{ events: EventRow }>).map((row) => toEvent(row.events));

@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as listImportedRoute, POST as importRoute } from '@/app/api/admin/events/import/route';
 import { DELETE as deleteRoute } from '@/app/api/me/events/[id]/route';
 import { importEvents, normalizeSourceUrl } from '@/lib/event-import';
@@ -189,12 +189,44 @@ describe('importing events', () => {
 
 describe('import route', () => {
   beforeEach(() => vi.resetAllMocks());
-  const post = (body: unknown, raw?: string) =>
-    importRoute(new Request('http://localhost/api/admin/events/import', { method: 'POST', body: raw ?? JSON.stringify(body) }));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  const post = () => importRoute(new Request('http://localhost/api/admin/events/import', { method: 'POST' }));
   const getImported = () =>
     listImportedRoute(new Request('http://localhost/api/admin/events/import'));
-  const asRole = (role: string) =>
-    asUser(queued([ok({ name: 'A', email: 'a@umass.edu', role, date_of_birth: null }), ok([]), ok(null)]).client);
+  const asRole = (role: string, results: Result[] = [ok([]), ok(null)]) => {
+    const database = queued([ok({ name: 'A', email: 'a@umass.edu', role, date_of_birth: null }), ...results]);
+    asUser(database.client);
+    return database;
+  };
+  const umassEvent = (id: number, title: string) => ({
+    event: {
+      id,
+      title,
+      status: 'live',
+      private: false,
+      rejected: false,
+      show_in_listings: true,
+      free: true,
+      ticket_cost: 'Free',
+      location_name: 'Town Common',
+      description_text: 'Live music',
+      localist_url: `https://events.umass.edu/event/${id}`,
+      event_instances: [{
+        event_instance: {
+          id: id + 100,
+          start: '2027-06-15T19:00:00-04:00',
+          end: '2027-06-15T21:00:00-04:00',
+        },
+      }],
+    },
+  });
+  const umassPage = (events: unknown[], totalPages = 1) => ({
+    events,
+    page: { current: 1, next_page: null, previous_page: null, size: events.length, total: totalPages, total_items: events.length },
+  });
 
   it('lists imported events with source and approval status for admins', async () => {
     const imported = {
@@ -255,16 +287,49 @@ describe('import route', () => {
 
   it('turns away non-admins', async () => {
     asRole('organizer');
-    expect((await post({ events: [good()] })).status).toBe(403);
+    expect((await post()).status).toBe(403);
     asRole('organizer');
     expect((await getImported()).status).toBe(403);
   });
 
-  it('rejects bodies that are not { events: [...] }', async () => {
-    for (const [body, raw] of [[{}], [{ events: [] }], [{ events: 'x' }], [undefined, '{nope']] as const) {
-      asRole('admin');
-      expect((await post(body, raw)).status).toBe(400);
-    }
+  it('fetches and imports UMass events for admins', async () => {
+    asRole('admin');
+    const fetchFeed = vi.fn(async (_input: string | URL | Request, _options?: RequestInit) =>
+      new Response(JSON.stringify(umassPage([umassEvent(5, 'Town Concert')])), {
+        headers: { 'content-type': 'application/json' },
+      }));
+    vi.stubGlobal('fetch', fetchFeed);
+
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      created: 1,
+      duplicates: [],
+      invalid: [],
+      sourceName: 'UMass Amherst',
+      scanned: 1,
+    });
+    const [url, options] = fetchFeed.mock.calls[0];
+    expect(String(url)).toBe('https://events.umass.edu/api/2/events.json?days=365&pp=100&page=1');
+    expect(options).toMatchObject({ redirect: 'error' });
+  });
+
+  it('fetches all pages of the UMass calendar', async () => {
+    asRole('admin', [ok([]), ok(null), ok([]), ok(null)]);
+    const fetchFeed = vi.fn(async (input: string | URL | Request) => {
+      const page = new URL(String(input)).searchParams.get('page');
+      return new Response(JSON.stringify(
+        page === '1'
+          ? umassPage([umassEvent(5, 'Town Concert')], 2)
+          : umassPage([umassEvent(6, 'Campus Concert')], 2),
+      ));
+    });
+    vi.stubGlobal('fetch', fetchFeed);
+
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ created: 2, scanned: 2 });
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
   });
 
 });

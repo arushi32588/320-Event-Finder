@@ -17,32 +17,9 @@
   flex-shrink: 0;
 }
 
-.ie-import-form {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  margin: 18px 0;
-}
-
-.ie-import-form label {
-  font-weight: 700;
-}
-
-.ie-import-form textarea {
-  width: 100%;
-  max-width: 760px;
-  padding: 12px;
-  background: #fff;
-  border: var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-  resize: vertical;
-}
-
 .ie-help {
   max-width: 760px;
-  margin: 0 0 4px;
+  margin: 18px 0 4px;
   color: var(--text-muted);
   font-size: 14px;
 }
@@ -80,6 +57,10 @@
 .ie-badge-rejected {
   background: var(--accent-soft);
   color: var(--danger);
+}
+
+.ie-badge-unpublished {
+  background: var(--paper-deep);
 }
 
 @media (max-width: 700px) {

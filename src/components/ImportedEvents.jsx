@@ -16,23 +16,11 @@ const statusLabel = {
   pending: "Needs review",
   approved: "Published",
   rejected: "Hidden",
+  unpublished: "Unpublished",
 };
-
-const importExample = `[
-  {
-    "title": "Community concert",
-    "startsAt": "2027-06-15T19:00:00-04:00",
-    "sourceUrl": "https://example.org/events/community-concert",
-    "sourceName": "Example Events",
-    "location": "Amherst Town Common",
-    "description": "An outdoor concert.",
-    "price": "Free"
-  }
-]`;
 
 export default function ImportedEvents() {
   const [events, setEvents] = useState([]);
-  const [importData, setImportData] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -61,35 +49,17 @@ export default function ImportedEvents() {
   }, []);
 
   async function runImport() {
-    let batch;
-    try {
-      batch = JSON.parse(importData);
-    } catch {
-      setStatus("Enter a valid JSON array of events before importing.");
-      return;
-    }
-    if (!Array.isArray(batch) || batch.length === 0) {
-      setStatus("Provide at least one event in a JSON array.");
-      return;
-    }
-    if (batch.length > 100) {
-      setStatus("Import at most 100 events at a time.");
-      return;
-    }
-
     setImporting(true);
     setStatus("");
     setError("");
     try {
       const result = await api("/api/admin/events/import", {
         method: "POST",
-        body: { events: batch },
       });
-      setImportData("");
       const invalid = result.invalid?.length ?? 0;
       const duplicates = result.duplicates?.length ?? 0;
       setStatus(
-        `Import complete: ${result.created} created, ${duplicates} duplicates skipped, ${invalid} invalid skipped.`,
+        `${result.sourceName} import complete: ${result.scanned} scanned, ${result.created} created, ${duplicates} duplicates skipped, ${invalid} invalid skipped.`,
       );
       try {
         await loadImportedEvents();
@@ -133,33 +103,20 @@ export default function ImportedEvents() {
             {events.length} imported • {pending} need review
           </p>
         </div>
-      </div>
-
-      <div className="ie-import-form">
-        <label htmlFor="ie-event-data">Event data (JSON array)</label>
-        <textarea
-          id="ie-event-data"
-          rows={8}
-          value={importData}
-          onChange={(event) => setImportData(event.target.value)}
-          placeholder={importExample}
-          aria-describedby="ie-import-help"
-        />
-        <p id="ie-import-help" className="ie-help">
-          Paste normalized event data from an external source. Each event needs
-          a title, a future ISO date/time in <code>startsAt</code>, and its
-          original <code>sourceUrl</code>. Up to 100 events per batch; imports
-          are added as pending for admin review.
-        </p>
         <button
           type="button"
           className="ad-review ie-import"
           onClick={runImport}
           disabled={importing}
         >
-          {importing ? "Importing…" : "Import events"}
+          {importing ? "Importing…" : "Import UMass events"}
         </button>
       </div>
+
+      <p className="ie-help">
+        Fetch upcoming events from UMass Amherst's public events calendar. New
+        events are added as pending for admin review.
+      </p>
 
       <p className="ad-status" role="status">{status}</p>
       {loading && <p className="app-message" role="status">Loading…</p>}
@@ -198,8 +155,8 @@ export default function ImportedEvents() {
                     ) : (
                       event.sourceName || "External source"
                     )}
-                    <span className={`ie-badge ie-badge-${event.status}`}>
-                      {statusLabel[event.status] ?? event.status}
+                    <span className={`ie-badge ie-badge-${displayStatus(event)}`}>
+                      {statusLabel[displayStatus(event)] ?? event.status}
                     </span>
                   </p>
                 </div>
@@ -228,4 +185,10 @@ export default function ImportedEvents() {
       )}
     </section>
   );
+}
+
+function displayStatus(event) {
+  return event.status === "approved" && event.isPublished === false
+    ? "unpublished"
+    : event.status;
 }

@@ -6,7 +6,7 @@ import { parseRegistrationUrl } from '@/lib/registration-link';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
-export type SubmittedEvent = Event & { status: ApprovalStatus };
+export type SubmittedEvent = Event & { status: ApprovalStatus; isPublished: boolean };
 
 export type EventSubmission = {
   title: string;
@@ -30,9 +30,9 @@ const MAX_PRICE_CENTS = 1_000_000;
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 const PRICE_TEXT = /^\$?(\d{1,5})(\.(\d{1,2}))?$/;
 
-export const SUBMITTED_COLUMNS = `${EVENT_COLUMNS}, approval_status`;
+export const SUBMITTED_COLUMNS = `${EVENT_COLUMNS}, approval_status, is_published`;
 
-export type SubmittedEventRow = EventRow & { approval_status: ApprovalStatus };
+export type SubmittedEventRow = EventRow & { approval_status: ApprovalStatus; is_published: boolean };
 
 function optionalText(body: Record<string, unknown>, field: string, label: string, max: number, errors: FieldErrors): string | null {
   const value = body[field];
@@ -132,7 +132,7 @@ export function validateEventSubmission(body: Record<string, unknown>, now: Date
 }
 
 export function toSubmittedEvent(row: SubmittedEventRow): SubmittedEvent {
-  return { ...toEvent(row), status: row.approval_status };
+  return { ...toEvent(row), status: row.approval_status, isPublished: row.is_published !== false };
 }
 
 async function approvedOrganizerProfileId(supabase: SupabaseClient, userId: string): Promise<number | null> {
@@ -230,4 +230,19 @@ export async function withdrawEvent(
     .maybeSingle();
   if (error) throw new Error(`Failed to delete event ${id}: ${error.message}`);
   return data ? { ok: true } : { status: 404, error: 'Event not found' };
+}
+
+const UNPUBLISH_ERROR_STATUS: Record<string, number> = { EF403: 403, EF404: 404, EF409: 409 };
+
+export async function unpublishEvent(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<{ ok: true } | { status: number; error: string }> {
+  const { error } = await supabase.rpc('unpublish_event', { p_event_id: id });
+  if (error) {
+    const status = error.code ? UNPUBLISH_ERROR_STATUS[error.code] : undefined;
+    if (status) return { status, error: error.message };
+    throw new Error(`Failed to unpublish event ${id}: ${error.message}`);
+  }
+  return { ok: true };
 }

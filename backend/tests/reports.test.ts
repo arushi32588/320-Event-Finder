@@ -27,6 +27,7 @@ const reportRow = {
   reviewed_at: null,
   event_id: 9,
   event_title: 'Free Pizza',
+  event_is_published: true,
   reporter_id: 'user-2',
   reporter_name: 'Sam',
   reporter_email: 'sam@umass.edu',
@@ -105,11 +106,23 @@ describe('admin report access', () => {
           status: 'pending',
           submittedAt: '2026-11-30T12:00:00+00:00',
           reviewedAt: null,
-          event: { id: '9', title: 'Free Pizza' },
+          event: { id: '9', title: 'Free Pizza', isPublished: true },
           reporter: { id: 'user-2', name: 'Sam', email: 'sam@umass.edu' },
         },
       ],
     });
+  });
+
+  it('includes unpublished event state so report history remains manageable', async () => {
+    const { rpc } = signIn('admin', ok([{ ...reportRow, event_is_published: false }]));
+    const res = await list();
+
+    expect((await res.json()).reports[0].event).toEqual({
+      id: '9',
+      title: 'Free Pizza',
+      isPublished: false,
+    });
+    expect(rpc).toHaveBeenCalledWith('list_event_reports', { p_status: 'pending' });
   });
 
   it('turns away non-admins and unknown status filters', async () => {

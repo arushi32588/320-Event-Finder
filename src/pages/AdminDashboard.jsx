@@ -86,6 +86,7 @@ export default function AdminDashboard() {
 
 function AdminContent() {
   const [view, setView] = useState('overview');
+  const [eventApprovalTab, setEventApprovalTab] = useState('organizer');
   const [requests, setRequests] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -116,6 +117,10 @@ function AdminContent() {
   function toggleExpanded(key) {
     setExpanded(expanded.includes(key) ? expanded.filter((k) => k !== key) : [...expanded, key]);
   }
+
+  const organizerEvents = events.filter((event) => event.source !== 'scraped');
+  const importedEvents = events.filter((event) => event.source === 'scraped');
+  const tabEvents = eventApprovalTab === 'imported' ? importedEvents : organizerEvents;
 
   // A row only leaves the list once the server has saved the decision. If it was
   // already reviewed by another admin it leaves too, since there's nothing to do.
@@ -184,18 +189,60 @@ function AdminContent() {
             />
           )}
 
-          {!loading && !loadError && (view === 'overview' || view === 'events') && (
+          {!loading && !loadError && view === 'overview' && (
             <ReviewSection
               title="Pending Event Approvals"
-              emptyText="No pending events."
+              emptyText={eventApprovalTab === 'imported' ? 'No pending imported events.' : 'No pending organizer-created events.'}
               guidelines="event"
               status={eventStatus}
-              items={events}
+              items={tabEvents}
               toRow={eventRow}
               expanded={expanded}
               onToggle={toggleExpanded}
               onDecide={decideEvent}
+              tabs={
+                <EventApprovalTabs
+                  prefix="ad-overview"
+                  panelId="ad-overview-event-approval-panel"
+                  selected={eventApprovalTab}
+                  onSelect={setEventApprovalTab}
+                  organizerCount={organizerEvents.length}
+                  importedCount={importedEvents.length}
+                />
+              }
+              panelId="ad-overview-event-approval-panel"
+              panelLabelledBy={`ad-overview-${eventApprovalTab}-events-tab`}
             />
+          )}
+
+          {!loading && !loadError && view === 'events' && (
+            <>
+              <EventApprovalTabs
+                prefix="ad"
+                panelId="ad-event-approval-panel"
+                selected={eventApprovalTab}
+                onSelect={setEventApprovalTab}
+                organizerCount={organizerEvents.length}
+                importedCount={importedEvents.length}
+              />
+              <div
+                id="ad-event-approval-panel"
+                role="tabpanel"
+                aria-labelledby={eventApprovalTab === 'imported' ? 'ad-imported-events-tab' : 'ad-organizer-events-tab'}
+              >
+                <ReviewSection
+                  title={eventApprovalTab === 'imported' ? 'Pending Imported Event Approvals' : 'Pending Organizer-Created Event Approvals'}
+                  emptyText={eventApprovalTab === 'imported' ? 'No pending imported events.' : 'No pending organizer-created events.'}
+                  guidelines="event"
+                  status={eventStatus}
+                  items={tabEvents}
+                  toRow={eventRow}
+                  expanded={expanded}
+                  onToggle={toggleExpanded}
+                  onDecide={decideEvent}
+                />
+              </div>
+            </>
           )}
 
           {view === 'imported' && <ImportedEvents />}
@@ -209,33 +256,78 @@ function AdminContent() {
   );
 }
 
-function ReviewSection({ title, emptyText, guidelines, status, items, toRow, expanded, onToggle, onDecide }) {
+function EventApprovalTabs({ prefix, panelId, selected, onSelect, organizerCount, importedCount }) {
+  const tabs = [
+    { source: 'organizer', label: 'Organizer-created', count: organizerCount },
+    { source: 'imported', label: 'Imported', count: importedCount },
+  ];
+
+  return (
+    <div className="ad-event-tabs" role="tablist" aria-label="Event approval source">
+      {tabs.map((tab) => (
+        <button
+          key={tab.source}
+          type="button"
+          role="tab"
+          id={`${prefix}-${tab.source}-events-tab`}
+          aria-selected={selected === tab.source}
+          aria-controls={panelId}
+          onClick={() => onSelect(tab.source)}
+        >
+          {tab.label} ({tab.count})
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ReviewSection({
+  title,
+  emptyText,
+  guidelines,
+  status,
+  items,
+  toRow,
+  expanded,
+  onToggle,
+  onDecide,
+  tabs,
+  panelId,
+  panelLabelledBy,
+}) {
   return (
     <section className="ad-section">
       <h2 className="ad-section-title">{title}</h2>
-      <p className="ad-status" role="status">{status}</p>
-      {/* Shown even when the list is empty, so admins can read it any time. */}
-      <ReviewGuidelines kind={guidelines} />
+      {tabs}
+      <div
+        id={panelId}
+        role={panelId ? 'tabpanel' : undefined}
+        aria-labelledby={panelLabelledBy}
+      >
+        <p className="ad-status" role="status">{status}</p>
+        {/* Shown even when the list is empty, so admins can read it any time. */}
+        <ReviewGuidelines kind={guidelines} />
 
-      {items.length === 0 ? (
-        <p className="ad-empty">{emptyText}</p>
-      ) : (
-        <div className="ad-list">
-          {items.map((item) => {
-            const row = toRow(item);
-            return (
-              <ReviewRow
-                key={row.key}
-                row={row}
-                open={expanded.includes(row.key)}
-                onToggle={() => onToggle(row.key)}
-                onApprove={() => onDecide(item, 'Approved')}
-                onReject={(reason) => onDecide(item, 'Rejected', reason)}
-              />
-            );
-          })}
-        </div>
-      )}
+        {items.length === 0 ? (
+          <p className="ad-empty">{emptyText}</p>
+        ) : (
+          <div className="ad-list">
+            {items.map((item) => {
+              const row = toRow(item);
+              return (
+                <ReviewRow
+                  key={row.key}
+                  row={row}
+                  open={expanded.includes(row.key)}
+                  onToggle={() => onToggle(row.key)}
+                  onApprove={() => onDecide(item, 'Approved')}
+                  onReject={(reason) => onDecide(item, 'Rejected', reason)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

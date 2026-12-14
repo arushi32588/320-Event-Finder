@@ -81,6 +81,7 @@ h3 {
 
 /* Buttons */
 .home-save,
+.home-unpublish,
 .pf-btn,
 .ed-save,
 .ed-rsvp,
@@ -114,6 +115,7 @@ h3 {
 }
 
 .home-save:hover,
+.home-unpublish:hover,
 .pf-btn:hover,
 .ed-save:hover,
 .ed-rsvp:hover,
@@ -133,6 +135,7 @@ h3 {
 }
 
 .home-save:active,
+.home-unpublish:active,
 .pf-btn:active,
 .ed-save:active,
 .ed-rsvp:active,

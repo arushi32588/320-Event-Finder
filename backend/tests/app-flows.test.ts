@@ -28,7 +28,7 @@ const failed = (message: string): QueryResult => ({ data: null, error: { message
 const eventRow = {
   id: 7, title: 'Hack Night', description: null, location: null, start_time: '2026-12-01T00:00:00Z', end_time: null,
   price_cents: 0, ages: null, accessibility: null, transportation: null, image_url: null, registration_url: null, external_source_url: null,
-  external_organizer_name: 'Hack Club', organizer_profiles: null, approval_status: 'pending',
+  external_organizer_name: 'Hack Club', organizer_profiles: null, approval_status: 'pending', source: 'user_submission',
 };
 
 // Each table answers with its queued results, in order, however the query is chained.
@@ -178,7 +178,7 @@ describe('admin event review', () => {
   it('lists pending events by default', async () => {
     const calls = signIn({ users: [admin], events: [ok([eventRow])] });
     const { events } = await (await listAdminEvents(new Request(url('/api/admin/events')))).json();
-    expect(events).toEqual([expect.objectContaining({ id: '7', status: 'pending', organizer: 'Hack Club' })]);
+    expect(events).toEqual([expect.objectContaining({ id: '7', status: 'pending', organizer: 'Hack Club', source: 'user_submission' })]);
     expect(calls.events).toContainEqual(['eq', ['approval_status', 'pending']]);
   });
 

@@ -62,6 +62,35 @@
   margin-top: 40px;
 }
 
+.ad-event-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.ad-event-tabs button {
+  padding: 10px 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.ad-event-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--leaf);
+  color: var(--ink);
+}
+
+.ad-event-tabs button:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: -3px;
+}
+
 .ad-page .ad-section-title {
   margin: 0;
   font-size: 28px;
