@@ -20,7 +20,7 @@ const views = [
   { id: 'events', label: 'Event Approvals' },
   { id: 'imported', label: 'Imported Events' },
   { id: 'users', label: 'Users' },
-  { id: 'reports', label: 'Reports' },
+  { id: 'reports', label: 'Event Reports' },
 ];
 
 // "Friday, Nov 13 • 6:00 PM – 8:00 PM"

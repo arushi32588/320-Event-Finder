@@ -42,6 +42,7 @@ storage paths in event_images.image_path.
 | GET    | `/api/health`       | `{ status, timestamp, supabase }`                           |
 | GET    | `/api/events`       | `{ events }` (approved events, soonest first)               |
 | GET    | `/api/events/:id`   | `{ event }`; 400 for a non-numeric id; 404 if not found      |
+| GET, POST | `/api/events/:id/reviews` | `{ reviews }`; POST `{ rating, comment? }` requires login |
 | POST   | `/api/auth/signup`  | 201 `{ user, session, needsEmailConfirmation }`; 409 if taken |
 | POST   | `/api/auth/login`   | `{ user, session }`; 401 for a wrong email or password      |
 | POST   | `/api/auth/refresh` | `{ user, session }` from `{ refreshToken }`; 401 if expired  |
@@ -62,7 +63,9 @@ storage paths in event_images.image_path.
 | GET    | `/api/admin/events` | `{ events }` waiting for review; admins only                 |
 | POST   | `/api/admin/events/:id/approve` | `{ event }`; admins only                         |
 | POST   | `/api/admin/events/:id/reject`  | `{ event }`; admins only                         |
-| POST   | `/api/reports` | Body `{ eventId, category, details? }` (category: spam, inappropriate, misinformation, other); `201 { report }`; 409 if you already have a pending report for the event |
+| GET    | `/api/admin/events/import` | `{ events }` imported events; admins only |
+| POST   | `/api/admin/events/import` | `{ events: [...] }` → `{ created, duplicates, invalid }`; admins only |
+| POST   | `/api/reports` | Submit a report about an event: `{ eventId, category, details? }` (category: spam, inappropriate, misinformation, other); `201 { report }` |
 | GET    | `/api/admin/user-reports` | `{ reports }` with event and reporter; `?status=pending` (default), `resolved`, `dismissed`, `all`; admins only |
 | POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
 | POST   | `/api/admin/user-reports/:id/dismiss` | `{ report }`; admins only (409 if already reviewed) |
@@ -196,14 +199,30 @@ uploaded photos are removed from storage too.
 
 `POST /api/admin/events/import` (admins only) takes `{ events: [...] }`, up to
 100 at a time. Each event uses the usual submission fields plus `sourceUrl`
-(required) and `sourceName`. Events are saved as pending and matched by
+(required) and `sourceName` (optional). Events are saved as pending and matched by
 `sourceUrl`, so importing the same link twice does nothing. The reply is
 `{ created, duplicates, invalid }`, where each skipped item lists its index.
-This needs `../supabase/migrations/20261121_event_withdraw_and_import.sql`.
+`GET /api/admin/events/import` lists imported events and their source and review
+status. Importing accepts normalized event data; it does not fetch or scrape an
+external feed. These endpoints need
+`../supabase/migrations/20261121_event_withdraw_and_import.sql`.
 the users list takes ?role=attendee, organizer, admin or all and returns each
 users id, name, email, role, organizerStatus and joinedAt, newest first. an
 unknown role returns 400. it reads the join date through the list_admin_users
 database function so run ../supabase/migrations/20261130_admin_users.sql first.
+
+### Event feedback and reports
+
+`GET /api/events/:id/reviews` lists feedback for a published event. A logged-in
+user can `POST` `{ rating, comment? }` to the same path; each user can leave one
+1–5-star review per event, with an optional comment up to 500 characters. Run
+`../supabase/migrations/20261207_event_reviews.sql` to enable it.
+
+Event reports are separate from feedback. Logged-in visitors submit a report
+with `POST /api/reports`; admins review it through
+`GET /api/admin/user-reports` and the `resolve` or `dismiss` endpoints. Run
+`../supabase/migrations/20261130_event_reports.sql` for the report table and
+database functions.
 
 ### Event photos
 

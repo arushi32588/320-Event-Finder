@@ -168,17 +168,17 @@ describe('AdminDashboard', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Pending Event Approvals' })).toBeInTheDocument();
   });
 
-  it('opens the Users and Reports tabs with no Coming soon placeholder', async () => {
+  it('opens the Users and Event Reports tabs', async () => {
     mockApi(routes({
       'GET /api/admin/users': fail(404, 'Not found'),
-      'GET /api/admin/reports': fail(404, 'Not found'),
+      'GET /api/admin/user-reports': { reports: [] },
     }));
     const user = userEvent.setup();
     await renderAdmin();
     await user.click(screen.getByRole('button', { name: 'Users' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Reports' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Reports' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Event Reports' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Event Reports' })).toBeInTheDocument();
     expect(screen.queryByText('Coming soon.')).not.toBeInTheDocument();
   });
 

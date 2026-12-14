@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import EventMap from "../components/EventMap.jsx";
 import EventPoster from "../components/EventPoster.jsx";
 import EventReviews from "../components/EventReviews.jsx";
+import ReportEvent from "../components/ReportEvent.jsx";
 import RegistrationLink from "../components/RegistrationLink.jsx";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
@@ -235,6 +236,7 @@ function EventDetailsContent({ event }) {
                 {opening ? "Opening…" : "Group chat"}
               </button>
             </div>
+            <ReportEvent eventId={event.id} />
             {groupLocked && (
               <p className="ed-chat-hint" id="ed-chat-hint">
                 RSVP to join the group chat.

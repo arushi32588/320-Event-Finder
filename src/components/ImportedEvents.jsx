@@ -1,18 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
-import { sampleImport } from "../data/importedEvents.js";
 import "./ImportedEvents.css";
 
 const timeZone = "America/New_York";
 const eventDate = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone,
-});
-const importDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   hour: "numeric",
@@ -26,35 +18,39 @@ const statusLabel = {
   rejected: "Hidden",
 };
 
-// Admin tab for events pulled in from outside sites (source = 'scraped')
-// Uses sample data while the backend endpoint doesn't exist yet (404)
+const importExample = `[
+  {
+    "title": "Community concert",
+    "startsAt": "2027-06-15T19:00:00-04:00",
+    "sourceUrl": "https://example.org/events/community-concert",
+    "sourceName": "Example Events",
+    "location": "Amherst Town Common",
+    "description": "An outdoor concert.",
+    "price": "Free"
+  }
+]`;
 
 export default function ImportedEvents() {
   const [events, setEvents] = useState([]);
-  const [lastImportedAt, setLastImportedAt] = useState(null);
-  const [usingSample, setUsingSample] = useState(false);
+  const [importData, setImportData] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [importing, setImporting] = useState(false);
 
+  async function loadImportedEvents() {
+    const data = await api("/api/admin/events/import");
+    setEvents(data.events);
+  }
+
   useEffect(() => {
     let current = true;
-    api("/api/admin/imported-events")
-      .then((data) => {
-        if (!current) return;
-        setEvents(data.events);
-        setLastImportedAt(data.lastImportedAt ?? null);
+    api("/api/admin/events/import")
+      .then(({ events: imported }) => {
+        if (current) setEvents(imported);
       })
       .catch((err) => {
-        if (!current) return;
-        if (err.status === 404) {
-          setEvents(sampleImport.events);
-          setLastImportedAt(sampleImport.lastImportedAt);
-          setUsingSample(true);
-        } else {
-          setError(err.message);
-        }
+        if (current) setError(err.message);
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -65,35 +61,58 @@ export default function ImportedEvents() {
   }, []);
 
   async function runImport() {
+    let batch;
+    try {
+      batch = JSON.parse(importData);
+    } catch {
+      setStatus("Enter a valid JSON array of events before importing.");
+      return;
+    }
+    if (!Array.isArray(batch) || batch.length === 0) {
+      setStatus("Provide at least one event in a JSON array.");
+      return;
+    }
+    if (batch.length > 100) {
+      setStatus("Import at most 100 events at a time.");
+      return;
+    }
+
     setImporting(true);
     setStatus("");
+    setError("");
     try {
-      const data = await api("/api/admin/import", { method: "POST" });
-      setEvents(data.events);
-      setLastImportedAt(data.lastImportedAt ?? new Date().toISOString());
-      setStatus(`Import finished: ${data.imported ?? 0} new events.`);
-    } catch (err) {
+      const result = await api("/api/admin/events/import", {
+        method: "POST",
+        body: { events: batch },
+      });
+      setImportData("");
+      const invalid = result.invalid?.length ?? 0;
+      const duplicates = result.duplicates?.length ?? 0;
       setStatus(
-        err.status === 404
-          ? "Import isn't connected to the backend yet."
-          : err.message,
+        `Import complete: ${result.created} created, ${duplicates} duplicates skipped, ${invalid} invalid skipped.`,
       );
+      try {
+        await loadImportedEvents();
+      } catch (err) {
+        setError(`Import succeeded, but the list could not be refreshed: ${err.message}`);
+      }
+    } catch (err) {
+      setStatus(err.message);
     } finally {
       setImporting(false);
     }
   }
 
-  // Imported events are normal events, so they use the same approve/reject endpoints
-
   async function decide(event, action) {
     const newStatus = action === "approve" ? "approved" : "rejected";
     try {
-      if (!usingSample)
-        await api(`/api/admin/events/${event.id}/${action}`, {
-          method: "POST",
-        });
+      await api(`/api/admin/events/${event.id}/${action}`, {
+        method: "POST",
+      });
       setEvents((list) =>
-        list.map((e) => (e.id === event.id ? { ...e, status: newStatus } : e)),
+        list.map((item) =>
+          item.id === event.id ? { ...item, status: newStatus } : item,
+        ),
       );
       setStatus(
         `${action === "approve" ? "Published" : "Hid"} ${event.title}.`,
@@ -103,7 +122,7 @@ export default function ImportedEvents() {
     }
   }
 
-  const pending = events.filter((e) => e.status === "pending").length;
+  const pending = events.filter((event) => event.status === "pending").length;
 
   return (
     <section className="ad-section ie-section">
@@ -112,45 +131,42 @@ export default function ImportedEvents() {
           <h2 className="ad-section-title">Imported Events</h2>
           <p className="ie-summary">
             {events.length} imported • {pending} need review
-            {lastImportedAt && (
-              <> • Last import: {importDate.format(new Date(lastImportedAt))}</>
-            )}
           </p>
         </div>
+      </div>
+
+      <div className="ie-import-form">
+        <label htmlFor="ie-event-data">Event data (JSON array)</label>
+        <textarea
+          id="ie-event-data"
+          rows={8}
+          value={importData}
+          onChange={(event) => setImportData(event.target.value)}
+          placeholder={importExample}
+          aria-describedby="ie-import-help"
+        />
+        <p id="ie-import-help" className="ie-help">
+          Paste normalized event data from an external source. Each event needs
+          a title, a future ISO date/time in <code>startsAt</code>, and its
+          original <code>sourceUrl</code>. Up to 100 events per batch; imports
+          are added as pending for admin review.
+        </p>
         <button
           type="button"
           className="ad-review ie-import"
           onClick={runImport}
           disabled={importing}
         >
-          {importing ? "Importing…" : "Import now"}
+          {importing ? "Importing…" : "Import events"}
         </button>
       </div>
 
-      {usingSample && (
-        <p className="ie-note">
-          Showing sample data until the import backend is ready.
-        </p>
-      )}
-      <p className="ad-status" role="status">
-        {status}
-      </p>
-
-      {loading && (
-        <p className="app-message" role="status">
-          Loading…
-        </p>
-      )}
-      {error && (
-        <p className="app-error" role="alert">
-          {error}
-        </p>
-      )}
+      <p className="ad-status" role="status">{status}</p>
+      {loading && <p className="app-message" role="status">Loading…</p>}
+      {error && <p className="app-error" role="alert">{error}</p>}
 
       {!loading && !error && events.length === 0 && (
-        <p className="ad-empty">
-          No imported events yet. Click "Import now" to check for new ones.
-        </p>
+        <p className="ad-empty">No imported events yet.</p>
       )}
 
       {!loading && !error && events.length > 0 && (
@@ -177,10 +193,10 @@ export default function ImportedEvents() {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {event.sourceName}
+                        {event.sourceName || event.sourceUrl}
                       </a>
                     ) : (
-                      event.sourceName
+                      event.sourceName || "External source"
                     )}
                     <span className={`ie-badge ie-badge-${event.status}`}>
                       {statusLabel[event.status] ?? event.status}

@@ -1,6 +1,6 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST as importRoute } from '@/app/api/admin/events/import/route';
+import { GET as listImportedRoute, POST as importRoute } from '@/app/api/admin/events/import/route';
 import { DELETE as deleteRoute } from '@/app/api/me/events/[id]/route';
 import { importEvents, normalizeSourceUrl } from '@/lib/event-import';
 import { MAX_IMAGE_BYTES, readEventImage, storagePathFromUrl } from '@/lib/event-images';
@@ -191,12 +191,73 @@ describe('import route', () => {
   beforeEach(() => vi.resetAllMocks());
   const post = (body: unknown, raw?: string) =>
     importRoute(new Request('http://localhost/api/admin/events/import', { method: 'POST', body: raw ?? JSON.stringify(body) }));
+  const getImported = () =>
+    listImportedRoute(new Request('http://localhost/api/admin/events/import'));
   const asRole = (role: string) =>
     asUser(queued([ok({ name: 'A', email: 'a@umass.edu', role, date_of_birth: null }), ok([]), ok(null)]).client);
+
+  it('lists imported events with source and approval status for admins', async () => {
+    const imported = {
+      id: 5,
+      title: 'Town Concert',
+      description: 'Live music',
+      location: 'Town Common',
+      start_time: '2027-06-15T23:00:00Z',
+      end_time: null,
+      price_cents: 0,
+      ages: null,
+      accessibility: null,
+      transportation: null,
+      image_url: null,
+      external_organizer_name: 'Town Events',
+      registration_url: null,
+      external_source_url: 'https://example.org/events/5',
+      external_source_name: 'Town Calendar',
+      source: 'scraped',
+      approval_status: 'pending',
+      organizer_profiles: null,
+    };
+    const { client, calls } = queued([
+      ok({ name: 'A', email: 'a@umass.edu', role: 'admin', date_of_birth: null }),
+      ok([imported]),
+    ]);
+    asUser(client);
+
+    const response = await getImported();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      events: [
+        {
+          id: '5',
+          title: 'Town Concert',
+          description: 'Live music',
+          location: 'Town Common',
+          latitude: null,
+          longitude: null,
+          startsAt: '2027-06-15T23:00:00Z',
+          endsAt: null,
+          organizer: 'Town Events',
+          verified: false,
+          price: 'Free',
+          ages: null,
+          accessibility: null,
+          transportation: null,
+          imageUrl: null,
+          registrationUrl: 'https://example.org/events/5',
+          sourceName: 'Town Calendar',
+          sourceUrl: 'https://example.org/events/5',
+          status: 'pending',
+        },
+      ],
+    });
+    expect(calls).toContainEqual(['eq', ['source', 'scraped']]);
+  });
 
   it('turns away non-admins', async () => {
     asRole('organizer');
     expect((await post({ events: [good()] })).status).toBe(403);
+    asRole('organizer');
+    expect((await getImported()).status).toBe(403);
   });
 
   it('rejects bodies that are not { events: [...] }', async () => {

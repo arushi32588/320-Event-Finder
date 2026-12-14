@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
-import { sampleReviews } from "../data/sampleReviews.js";
 import "../theme.css";
 import "./EventReviews.css";
 
@@ -26,15 +25,10 @@ function Stars({ rating }) {
   );
 }
 
-// Feedback for one event: the average rating, what people wrote, and a form for logged-in users to add their own
-// While the backend has no /api/events/:id/reviews route (404) it shows sample reviews and new ones stay on this page only
-// Remove the fallback once the route exists
-
 export default function EventReviews({ eventId }) {
   const { user } = useAuth();
   const location = useLocation();
   const [reviews, setReviews] = useState(null);
-  const [usingSample, setUsingSample] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -50,12 +44,9 @@ export default function EventReviews({ eventId }) {
       })
       .catch((err) => {
         if (!current) return;
-        if (err.status === 404) {
-          setReviews(sampleReviews);
-          setUsingSample(true);
-        } else {
-          setLoadError("Feedback could not be loaded right now.");
-        }
+        setLoadError(err.status === 404
+          ? "Feedback is unavailable for this event."
+          : "Feedback could not be loaded right now.");
       });
     return () => {
       current = false;
@@ -73,22 +64,12 @@ export default function EventReviews({ eventId }) {
     setSending(true);
     const text = comment.trim();
     try {
-      let review;
-      if (usingSample) {
-        review = {
-          id: `local-${Date.now()}`,
-          authorName: user.name || "You",
-          rating,
-          comment: text,
-          createdAt: new Date().toISOString(),
-        };
-      } else {
-        ({ review } = await api(`/api/events/${eventId}/reviews`, {
-          method: "POST",
-          body: { rating, comment: text },
-        }));
-      }
-      setReviews((list) => [review, ...list]);
+      const { review } = await api(`/api/events/${eventId}/reviews`, {
+        method: "POST",
+        body: { rating, comment: text },
+      });
+      setReviews((list) => [review, ...(list ?? [])]);
+      setLoadError("");
       setRating(0);
       setComment("");
       setThanks(true);
@@ -111,7 +92,7 @@ export default function EventReviews({ eventId }) {
         Feedback
       </h2>
 
-      {loadError && <p className="er-note">{loadError}</p>}
+      {loadError && <p className="er-note" role="status">{loadError}</p>}
       {!reviews && !loadError && (
         <p className="er-note" role="status">
           Loading feedback…
@@ -127,12 +108,6 @@ export default function EventReviews({ eventId }) {
               {count === 1 ? "review" : "reviews"}
             </p>
           )}
-          {usingSample && (
-            <p className="er-note">
-              Showing sample feedback until the reviews backend is ready.
-            </p>
-          )}
-
           {count === 0 ? (
             <p className="er-note">
               No feedback yet. Be the first to share how it went.
@@ -155,63 +130,63 @@ export default function EventReviews({ eventId }) {
               ))}
             </ul>
           )}
+        </>
+      )}
 
-          {user ? (
-            <form className="er-form" onSubmit={submit}>
-              <h3 className="er-form-title">Leave feedback</h3>
-              <fieldset className="er-rating">
-                <legend>Your rating</legend>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <label
-                    key={n}
-                    className={n <= rating ? "er-star er-star-on" : "er-star"}
-                  >
-                    <input
-                      type="radio"
-                      name="rating"
-                      value={n}
-                      checked={rating === n}
-                      onChange={() => setRating(n)}
-                      aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
-                    />
-                    ★
-                  </label>
-                ))}
-              </fieldset>
-              <label className="er-comment-label" htmlFor="er-comment">
-                Comment (optional)
+      {user ? (
+        <form className="er-form" onSubmit={submit}>
+          <h3 className="er-form-title">Leave feedback</h3>
+          <fieldset className="er-rating">
+            <legend>Your rating</legend>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label
+                key={n}
+                className={n <= rating ? "er-star er-star-on" : "er-star"}
+              >
+                <input
+                  type="radio"
+                  name="rating"
+                  value={n}
+                  checked={rating === n}
+                  onChange={() => setRating(n)}
+                  aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
+                />
+                ★
               </label>
-              <textarea
-                id="er-comment"
-                className="er-textarea"
-                rows={3}
-                maxLength={500}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              />
-              {error && (
-                <p className="app-error" role="alert">
-                  {error}
-                </p>
-              )}
-              {thanks && (
-                <p className="er-thanks" role="status">
-                  Thanks for your feedback!
-                </p>
-              )}
-              <button type="submit" className="er-submit" disabled={sending}>
-                {sending ? "Submitting…" : "Submit feedback"}
-              </button>
-            </form>
-          ) : (
-            <p className="er-login">
-              <Link to="/login" state={{ from: location.pathname }}>
-                Log in
-              </Link>{" "}
-              to leave feedback.
+            ))}
+          </fieldset>
+          <label className="er-comment-label" htmlFor="er-comment">
+            Comment (optional)
+          </label>
+          <textarea
+            id="er-comment"
+            className="er-textarea"
+            rows={3}
+            maxLength={500}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
+          {error && (
+            <p className="app-error" role="alert">
+              {error}
             </p>
           )}
-        </>
+          {thanks && (
+            <p className="er-thanks" role="status">
+              Thanks for your feedback!
+            </p>
+          )}
+          <button type="submit" className="er-submit" disabled={sending}>
+            {sending ? "Submitting…" : "Submit feedback"}
+          </button>
+        </form>
+      ) : (
+        <p className="er-login">
+          <Link to="/login" state={{ from: location.pathname }}>
+            Log in
+          </Link>{" "}
+          to leave feedback.
+        </p>
       )}
     </section>
   );
