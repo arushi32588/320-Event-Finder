@@ -9,6 +9,7 @@ export default function Login() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isAdminLogin = location.pathname === "/admin/login";
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -25,7 +26,7 @@ export default function Login() {
         body: { email: form.get("email"), password: form.get("password") },
       });
       await signIn(session, form.get("remember") === "on");
-      navigate(location.state?.from ?? "/", { replace: true });
+      navigate(isAdminLogin ? "/admin" : (location.state?.from ?? "/"), { replace: true });
     } catch (err) {
       setErrors(err.fields ?? {});
       setMessage(err.message);
@@ -35,8 +36,12 @@ export default function Login() {
 
   return (
     <form className="login-card" onSubmit={handleSubmit}>
-      <h1 className="login-title">Welcome back</h1>
-      <p className="login-subtitle">Log in to discover and save events.</p>
+      <h1 className="login-title">{isAdminLogin ? "Admin sign in" : "Welcome back"}</h1>
+      <p className="login-subtitle">
+        {isAdminLogin
+          ? "Log in with an admin account to review events and requests."
+          : "Log in to discover and save events."}
+      </p>
 
       {message && <p className="app-error" role="alert">{message}</p>}
 
@@ -75,12 +80,28 @@ export default function Login() {
         {submitting ? "Logging in…" : "Log In"}
       </button>
 
-      <p className="login-signup">
-        Don't have an account?{" "}
-        <Link to="/signup" className="login-link">
-          Create account
-        </Link>
-      </p>
+      {isAdminLogin ? (
+        <p className="login-signup">
+          Not an admin?{" "}
+          <Link to="/login" className="login-link">
+            User sign in
+          </Link>
+        </p>
+      ) : (
+        <>
+          <p className="login-signup">
+            Don't have an account?{" "}
+            <Link to="/signup" className="login-link">
+              Create account
+            </Link>
+          </p>
+          <p className="login-signup">
+            <Link to="/admin/login" className="login-link">
+              Admin sign in
+            </Link>
+          </p>
+        </>
+      )}
     </form>
   );
 }

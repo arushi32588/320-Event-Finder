@@ -30,6 +30,7 @@ export default function App() {
         />
         <Route path="events/:id" element={<EventDetails />} />
         <Route path="login" element={<Login />} />
+        <Route path="admin/login" element={<Login />} />
         <Route
           path="profile"
           element={
