@@ -1,8 +1,7 @@
 import { EVENT_COLUMNS, type EventRow } from '@/lib/event-columns';
 import { requireAdmin } from '@/lib/admin';
-import { readJsonObject } from '@/lib/auth';
 import { toEvent } from '@/lib/events';
-import { MAX_IMPORT_BATCH, importEvents } from '@/lib/event-import';
+import { importUmassEvents, UmassImportError } from '@/lib/umass-import';
 import { serverError } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -12,9 +11,10 @@ type ImportedEventRow = EventRow & {
   external_source_name: string | null;
   external_source_url: string | null;
   approval_status: 'pending' | 'approved' | 'rejected';
+  is_published: boolean;
 };
 
-// GET lists imported events; POST imports a batch of normalized event data.
+// GET lists imported events; POST fetches UMass Amherst's public events API.
 export async function GET(_request: Request) {
   const session = await requireAdmin(_request);
   if (session instanceof Response) return session;
@@ -22,7 +22,7 @@ export async function GET(_request: Request) {
   try {
     const { data, error } = await session.supabase
       .from('events')
-      .select(`${EVENT_COLUMNS}, source, external_source_name, approval_status`)
+      .select(`${EVENT_COLUMNS}, source, external_source_name, approval_status, is_published`)
       .eq('source', 'scraped')
       .order('start_time', { ascending: true })
       .order('id', { ascending: true });
@@ -35,6 +35,7 @@ export async function GET(_request: Request) {
         sourceName: row.external_source_name,
         sourceUrl: row.external_source_url,
         status: row.approval_status,
+        isPublished: row.is_published,
       })),
     });
   } catch (error) {
@@ -43,23 +44,17 @@ export async function GET(_request: Request) {
   }
 }
 
-// POST /api/admin/events/import with { events: [...] } -> 200 { created, duplicates, invalid }
+// POST /api/admin/events/import -> 200 { created, duplicates, invalid, sourceName, scanned }
 export async function POST(request: Request) {
   const session = await requireAdmin(request);
   if (session instanceof Response) return session;
 
-  const body = await readJsonObject(request);
-  const events = body?.events;
-  if (!Array.isArray(events) || events.length === 0) {
-    return Response.json({ error: 'Send { "events": [...] } with at least one event.' }, { status: 400 });
-  }
-  if (events.length > MAX_IMPORT_BATCH) {
-    return Response.json({ error: `Import at most ${MAX_IMPORT_BATCH} events at a time.` }, { status: 400 });
-  }
-
   try {
-    return Response.json(await importEvents(session.supabase, events, new Date()));
+    return Response.json(await importUmassEvents(session.supabase));
   } catch (error) {
+    if (error instanceof UmassImportError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
     console.error(error);
     return serverError('Could not import these events. Please try again.');
   }

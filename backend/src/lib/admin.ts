@@ -178,12 +178,15 @@ export async function handleReview(request: Request, id: string, decision: Revie
 
 // ---------- Event approvals ----------
 
-export async function listEventsForReview(supabase: SupabaseClient, status: VerificationStatus | null): Promise<SubmittedEvent[]> {
-  let query = supabase.from('events').select(SUBMITTED_COLUMNS).order('start_time', { ascending: true });
+export type EventReviewItem = SubmittedEvent & { source: string };
+type EventReviewRow = SubmittedEventRow & { source: string };
+
+export async function listEventsForReview(supabase: SupabaseClient, status: VerificationStatus | null): Promise<EventReviewItem[]> {
+  let query = supabase.from('events').select(`${SUBMITTED_COLUMNS}, source`).order('start_time', { ascending: true });
   if (status) query = query.eq('approval_status', status);
   const { data, error } = await query;
   if (error) throw new Error(`Failed to load events for review: ${error.message}`);
-  return (data as unknown as SubmittedEventRow[]).map(toSubmittedEvent);
+  return (data as unknown as EventReviewRow[]).map((row) => ({ ...toSubmittedEvent(row), source: row.source }));
 }
 
 // Only a pending event can be reviewed, so two admins can't overwrite each other.

@@ -32,8 +32,9 @@ const requests = [
   },
 ];
 const events = [
-  { id: '7', title: 'Winter Craft Fair', organizer: 'Craft Guild', startsAt: '2026-12-05T15:00:00Z', location: 'Town Hall', price: 'Free', status: 'pending' },
-  { id: '8', title: 'Jazz on the Common', organizer: 'Jazz Club', startsAt: '2026-12-06T23:00:00Z', location: 'Town Common', price: '$5.00', status: 'pending' },
+  { id: '7', title: 'Winter Craft Fair', organizer: 'Craft Guild', startsAt: '2026-12-05T15:00:00Z', location: 'Town Hall', price: 'Free', status: 'pending', source: 'user_submission' },
+  { id: '8', title: 'Jazz on the Common', organizer: 'Jazz Club', startsAt: '2026-12-06T23:00:00Z', location: 'Town Common', price: '$5.00', status: 'pending', source: 'user_submission' },
+  { id: '9', title: 'UMass Winter Lecture', organizer: 'UMass Amherst', startsAt: '2026-12-07T23:00:00Z', location: 'Campus Center', price: 'Free', status: 'pending', source: 'scraped' },
 ];
 
 const routes = (overrides = {}) => ({
@@ -80,6 +81,25 @@ describe('AdminDashboard', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Admin Dashboard' })).toBeInTheDocument();
     expect(within(section('Pending Organizer Requests')).getAllByRole('article')).toHaveLength(2);
     expect(within(section('Pending Event Approvals')).getAllByRole('article')).toHaveLength(2);
+    expect(rowFor('Winter Craft Fair')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'UMass Winter Lecture' })).not.toBeInTheDocument();
+  });
+
+  it('switches Overview event approvals between organizer-created and imported events', async () => {
+    mockApi(routes());
+    const user = userEvent.setup();
+    await renderAdmin();
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Pending Event Approvals' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Organizer-created (2)' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: 'Imported (1)' }));
+    expect(screen.getByRole('tab', { name: 'Imported (1)' })).toHaveAttribute('aria-selected', 'true');
+    expect(rowFor('UMass Winter Lecture')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Winter Craft Fair' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Organizer-created (2)' }));
+    expect(rowFor('Winter Craft Fair')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'UMass Winter Lecture' })).not.toBeInTheDocument();
   });
 
   it('approves an organizer request on the server, then removes the row', async () => {
@@ -165,7 +185,13 @@ describe('AdminDashboard', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Pending Organizer Requests' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: 'Pending Event Approvals' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Event Approvals' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Pending Event Approvals' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Pending Organizer-Created Event Approvals' })).toBeInTheDocument();
+    expect(rowFor('Winter Craft Fair')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'UMass Winter Lecture' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Imported (1)' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Pending Imported Event Approvals' })).toBeInTheDocument();
+    expect(rowFor('UMass Winter Lecture')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Winter Craft Fair' })).not.toBeInTheDocument();
   });
 
   it('opens the Users and Event Reports tabs', async () => {
@@ -182,17 +208,20 @@ describe('AdminDashboard', () => {
     expect(screen.queryByText('Coming soon.')).not.toBeInTheDocument();
   });
 
-  it('shows the empty state once every event is approved', async () => {
+  it('keeps organizer and imported approval queues separate after approvals', async () => {
     mockApi(routes({
       'POST /api/admin/events/7/approve': { event: { id: '7', status: 'approved' } },
       'POST /api/admin/events/8/approve': { event: { id: '8', status: 'approved' } },
     }));
     const user = userEvent.setup();
     await renderAdmin();
+    await user.click(screen.getByRole('button', { name: 'Event Approvals' }));
     await user.click(within(rowFor('Winter Craft Fair')).getByRole('button', { name: 'Approve' }));
     await screen.findByText('Approved Winter Craft Fair.');
     await user.click(within(rowFor('Jazz on the Common')).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(screen.getByText('No pending events.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('No pending organizer-created events.')).toBeInTheDocument());
+    await user.click(screen.getByRole('tab', { name: 'Imported (1)' }));
+    expect(rowFor('UMass Winter Lecture')).toBeInTheDocument();
   });
 });
 

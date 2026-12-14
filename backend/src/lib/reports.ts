@@ -19,7 +19,7 @@ export type EventReport = {
   status: ReportStatus;
   submittedAt: string;
   reviewedAt: string | null;
-  event: { id: string; title: string };
+  event: { id: string; title: string; isPublished: boolean };
   reporter: { id: string; name: string | null; email: string | null };
 };
 
@@ -32,6 +32,7 @@ type ReportRow = {
   reviewed_at: string | null;
   event_id: number;
   event_title: string;
+  event_is_published: boolean;
   reporter_id: string;
   reporter_name: string | null;
   reporter_email: string | null;
@@ -81,7 +82,7 @@ export function toEventReport(row: ReportRow): EventReport {
     status: row.status,
     submittedAt: row.created_at,
     reviewedAt: row.reviewed_at,
-    event: { id: String(row.event_id), title: row.event_title },
+    event: { id: String(row.event_id), title: row.event_title, isPublished: row.event_is_published },
     reporter: { id: row.reporter_id, name: row.reporter_name, email: row.reporter_email },
   };
 }

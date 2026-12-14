@@ -50,7 +50,7 @@ export default function WithdrawEventDialog({ event, onClose, onWithdrawn }) {
       <p className="cpd-event">{event.title}</p>
       <p className="wed-text" id="wed-text">
         {live
-          ? "This permanently deletes the event, its photos, RSVPs, reviews and chat. It will disappear for everyone who saved it. This can't be undone."
+          ? "This permanently deletes the event, photos, reports, RSVPs, saved entries, reviews, and chats. This can't be undone."
           : "This permanently deletes the event and its photos, and it won't be reviewed. This can't be undone."}
       </p>
       {error && <p className="app-error" role="alert">{error}</p>}

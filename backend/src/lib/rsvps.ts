@@ -32,6 +32,7 @@ export async function listRsvpedEvents(supabase: SupabaseClient, userId: string)
     .eq('user_id', userId)
     .eq('status', 'going')
     .eq('events.approval_status', 'approved')
+    .eq('events.is_published', true)
     .order('id', { ascending: false });
   if (error) throw new Error(`Failed to load RSVPs: ${error.message}`);
   return (data as unknown as Array<{ events: EventRow }>).map((row) => toEvent(row.events));

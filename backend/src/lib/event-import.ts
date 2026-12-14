@@ -1,7 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { validateEventSubmission } from '@/lib/event-submissions';
+import { validateEventSubmission, type EventSubmission } from '@/lib/event-submissions';
 
 export const MAX_IMPORT_BATCH = 100;
+const IMPORT_CONCURRENCY = 8;
+
+type PendingImport = {
+  index: number;
+  sourceUrl: string;
+  sourceName: string | null;
+  event: EventSubmission;
+};
 
 export type ImportResult = {
   created: number;
@@ -32,6 +40,7 @@ function asText(value: unknown, max: number): string | null | false {
 export async function importEvents(supabase: SupabaseClient, items: unknown[], now: Date): Promise<ImportResult> {
   const result: ImportResult = { created: 0, duplicates: [], invalid: [] };
   const seen = new Set<string>();
+  const pending: PendingImport[] = [];
 
   for (const [index, item] of items.entries()) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -47,7 +56,7 @@ export async function importEvents(supabase: SupabaseClient, items: unknown[], n
     const sourceName = asText(body.sourceName, 255);
     if (sourceName === false) fields.sourceName = 'Source name must be text of 255 characters or fewer.';
 
-    if (Object.keys(fields).length > 0 || !('value' in parsed) || !sourceUrl) {
+    if (Object.keys(fields).length > 0 || !('value' in parsed) || !sourceUrl || sourceName === false) {
       result.invalid.push({ index, fields });
       continue;
     }
@@ -57,40 +66,50 @@ export async function importEvents(supabase: SupabaseClient, items: unknown[], n
     }
     seen.add(sourceUrl);
 
-    const existing = await supabase.from('events').select('id').eq('external_source_url', sourceUrl).limit(1);
-    if (existing.error) throw new Error(`Failed to check for duplicates: ${existing.error.message}`);
-    if ((existing.data as unknown[] | null)?.length) {
-      result.duplicates.push({ index, sourceUrl });
-      continue;
-    }
-
-    const event = parsed.value;
-    const { error } = await supabase.from('events').insert({
-      external_organizer_name: event.organizerName,
-      title: event.title,
-      description: event.description,
-      location: event.location,
-      start_time: event.startsAt,
-      end_time: event.endsAt,
-      price_cents: event.priceCents,
-      ages: event.ages,
-      accessibility: event.accessibility,
-      transportation: event.transportation,
-      image_url: event.imageUrl,
-      source: 'scraped',
-      approval_status: 'pending',
-      external_source_name: sourceName,
-      external_source_url: sourceUrl,
-    });
-    if (error) {
-      // 23505: someone imported the same link between our check and the insert.
-      if ((error as { code?: string }).code === '23505') {
-        result.duplicates.push({ index, sourceUrl });
-        continue;
-      }
-      throw new Error(`Failed to import event ${index}: ${error.message}`);
-    }
-    result.created += 1;
+    pending.push({ index, sourceUrl, sourceName, event: parsed.value });
   }
+
+  for (let offset = 0; offset < pending.length; offset += IMPORT_CONCURRENCY) {
+    const outcomes = await Promise.all(pending.slice(offset, offset + IMPORT_CONCURRENCY).map(async (item) => {
+      const { index, sourceUrl, event, sourceName } = item;
+      const existing = await supabase.from('events').select('id').eq('external_source_url', sourceUrl).limit(1);
+      if (existing.error) throw new Error(`Failed to check for duplicates: ${existing.error.message}`);
+      if ((existing.data as unknown[] | null)?.length) return { index, sourceUrl, duplicate: true };
+
+      const { error } = await supabase.from('events').insert({
+        external_organizer_name: event.organizerName,
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        start_time: event.startsAt,
+        end_time: event.endsAt,
+        price_cents: event.priceCents,
+        ages: event.ages,
+        accessibility: event.accessibility,
+        transportation: event.transportation,
+        image_url: event.imageUrl,
+        source: 'scraped',
+        approval_status: 'pending',
+        external_source_name: sourceName,
+        external_source_url: sourceUrl,
+      });
+      if (error) {
+        // 23505: someone imported the same link between our check and the insert.
+        if ((error as { code?: string }).code === '23505') {
+          return { index, sourceUrl, duplicate: true };
+        }
+        throw new Error(`Failed to import event ${index}: ${error.message}`);
+      }
+      return { index, sourceUrl, duplicate: false };
+    }));
+
+    for (const outcome of outcomes) {
+      if (outcome.duplicate) result.duplicates.push({ index: outcome.index, sourceUrl: outcome.sourceUrl });
+      else result.created += 1;
+    }
+  }
+
+  result.duplicates.sort((first, second) => first.index - second.index);
+  result.invalid.sort((first, second) => first.index - second.index);
   return result;
 }

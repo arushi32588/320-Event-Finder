@@ -52,6 +52,7 @@ export async function getPublicOrganizer(supabase: SupabaseClient, id: string): 
     .from('events')
     .select(EVENT_COLUMNS)
     .eq('approval_status', 'approved')
+    .eq('is_published', true)
     .or(hostedBy)
     .order('start_time', { ascending: true });
   if (error) throw new Error(`Failed to load events for organizer ${id}: ${error.message}`);

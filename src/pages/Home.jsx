@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import EventPoster from "../components/EventPoster.jsx";
+import UnpublishEventDialog from "../components/UnpublishEventDialog.jsx";
 import { api } from "../lib/api.js";
+import { useAuth } from "../lib/auth.jsx";
 import { useSavedEvents } from "../lib/useSavedEvents.js";
 import "../theme.css";
 import "./Home.css";
@@ -36,6 +38,7 @@ const moreFilters = [
 ];
 
 export default function Home() {
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const q = params.get("q")?.trim() ?? "";
   const [active, setActive] = useState([]);
@@ -43,6 +46,10 @@ export default function Home() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ownedEventIds, setOwnedEventIds] = useState([]);
+  const [ownershipError, setOwnershipError] = useState("");
+  const [unpublishingEvent, setUnpublishingEvent] = useState(null);
+  const [unpublishStatus, setUnpublishStatus] = useState("");
   const { savedIds, toggleSaved, error: saveError } = useSavedEvents();
 
   const query = new URLSearchParams();
@@ -68,6 +75,36 @@ export default function Home() {
       current = false;
     };
   }, [queryString]);
+
+  useEffect(() => {
+    let current = true;
+    if (user?.role !== "organizer") {
+      setOwnedEventIds([]);
+      setOwnershipError("");
+      return () => {
+        current = false;
+      };
+    }
+
+    setOwnershipError("");
+    api("/api/me/events")
+      .then(({ events: submittedEvents }) => {
+        if (current) setOwnedEventIds(submittedEvents.map((event) => event.id));
+      })
+      .catch((err) => {
+        if (current) setOwnershipError(err.message);
+      });
+    return () => {
+      current = false;
+    };
+  }, [user?.id, user?.role]);
+
+  function handleEventUnpublished(event) {
+    setEvents((list) => list.filter((item) => item.id !== event.id));
+    setOwnedEventIds((ids) => ids.filter((id) => id !== event.id));
+    setUnpublishStatus(`Unpublished ${event.title}.`);
+    setUnpublishingEvent(null);
+  }
 
   function toggle(value) {
     setActive(
@@ -142,6 +179,8 @@ export default function Home() {
       </h2>
 
       {saveError && <p className="app-error" role="alert">{saveError}</p>}
+      {ownershipError && <p className="app-error" role="alert">Could not check event ownership: {ownershipError}</p>}
+      {unpublishStatus && <p className="app-message" role="status">{unpublishStatus}</p>}
 
       {error ? (
         <p className="app-error" role="alert">{error}</p>
@@ -188,19 +227,38 @@ export default function Home() {
                       <p className="home-card-verified">✓ Verified</p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    className="home-save"
-                    aria-pressed={isSaved}
-                    onClick={() => toggleSaved(event.id)}
-                  >
-                    {isSaved ? "Saved" : "Save"}
-                  </button>
+                  <div className="home-card-actions">
+                    <button
+                      type="button"
+                      className="home-save"
+                      aria-pressed={isSaved}
+                      onClick={() => toggleSaved(event.id)}
+                    >
+                      {isSaved ? "Saved" : "Save"}
+                    </button>
+                    {(user?.role === "admin" || (user?.role === "organizer" && ownedEventIds.includes(event.id))) && (
+                      <button
+                        type="button"
+                        className="home-unpublish"
+                        aria-label={`Unpublish ${event.title}`}
+                        onClick={() => setUnpublishingEvent(event)}
+                      >
+                        Unpublish
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
           })}
         </div>
+      )}
+      {unpublishingEvent && (
+        <UnpublishEventDialog
+          event={unpublishingEvent}
+          onClose={() => setUnpublishingEvent(null)}
+          onUnpublished={handleEventUnpublished}
+        />
       )}
     </div>
   );

@@ -41,7 +41,7 @@ storage paths in event_images.image_path.
 | ------ | ------------------- | ----------------------------------------------------------- |
 | GET    | `/api/health`       | `{ status, timestamp, supabase }`                           |
 | GET    | `/api/events`       | `{ events }` (approved events, soonest first)               |
-| GET    | `/api/events/:id`   | `{ event }`; 400 for a non-numeric id; 404 if not found      |
+| GET, DELETE | `/api/events/:id` | GET `{ event }`; DELETE unpublishes an approved event for its organizer or an admin |
 | GET, POST | `/api/events/:id/reviews` | `{ reviews }`; POST `{ rating, comment? }` requires login |
 | POST   | `/api/auth/signup`  | 201 `{ user, session, needsEmailConfirmation }`; 409 if taken |
 | POST   | `/api/auth/login`   | `{ user, session }`; 401 for a wrong email or password      |
@@ -64,7 +64,7 @@ storage paths in event_images.image_path.
 | POST   | `/api/admin/events/:id/approve` | `{ event }`; admins only                         |
 | POST   | `/api/admin/events/:id/reject`  | `{ event }`; admins only                         |
 | GET    | `/api/admin/events/import` | `{ events }` imported events; admins only |
-| POST   | `/api/admin/events/import` | `{ events: [...] }` → `{ created, duplicates, invalid }`; admins only |
+| POST   | `/api/admin/events/import` | Fetches upcoming UMass Amherst events and returns `{ created, duplicates, invalid, sourceName, scanned }`; admins only |
 | POST   | `/api/reports` | Submit a report about an event: `{ eventId, category, details? }` (category: spam, inappropriate, misinformation, other); `201 { report }` |
 | GET    | `/api/admin/user-reports` | `{ reports }` with event and reporter; `?status=pending` (default), `resolved`, `dismissed`, `all`; admins only |
 | POST   | `/api/admin/user-reports/:id/resolve` | `{ report }`; admins only (409 if already reviewed) |
@@ -192,19 +192,30 @@ a user whose `users.role` is `admin`: 401 if not logged in, 403 otherwise.
 
 ### Withdrawing and importing events
 
-`DELETE /api/me/events/:id` lets you withdraw an event you submitted, as long as
-it is still pending or rejected. It returns `{ withdrawn: true }`, 400 for a bad
-id, 404 if it isn't yours or doesn't exist, and 409 once it's approved. Its
-uploaded photos are removed from storage too.
+`DELETE /api/me/events/:id` permanently deletes an event you submitted, including
+an approved event. It returns `{ withdrawn: true }`, 400 for a bad id, and 404 if
+it isn't yours or doesn't exist. Related records are removed by database
+cascades.
 
-`POST /api/admin/events/import` (admins only) takes `{ events: [...] }`, up to
-100 at a time. Each event uses the usual submission fields plus `sourceUrl`
-(required) and `sourceName` (optional). Events are saved as pending and matched by
-`sourceUrl`, so importing the same link twice does nothing. The reply is
-`{ created, duplicates, invalid }`, where each skipped item lists its index.
-`GET /api/admin/events/import` lists imported events and their source and review
-status. Importing accepts normalized event data; it does not fetch or scrape an
-external feed. These endpoints need
+`DELETE /api/events/:id` unpublishes an approved event without deleting it or
+its reports, RSVPs, reviews, saves, or chats. Admins can unpublish any approved
+event; organizers can unpublish only their own. Unpublished events disappear
+from public listings and event pages but remain visible in admin reports.
+
+`POST /api/admin/events/import` (admins only) fetches upcoming events from the
+public UMass Amherst Localist API for the next 365 days. It paginates through
+the public calendar, imports each upcoming event instance as a separate
+pending event, and skips private, cancelled, past, and duplicate instances.
+Event instances are deduplicated by their Localist event URL plus instance ID.
+The source provides free status and ticket-cost text. An event is marked Free
+only when Localist explicitly marks it free or its ticket-cost text says it is
+free; missing or unparseable costs are reported as invalid rather than guessed.
+API responses are limited to 5 MB per page and 25 pages per run; requests are
+made sequentially with a 25-second timeout.
+The response is `{ created, duplicates, invalid, sourceName, scanned }`.
+`GET /api/admin/events/import` lists imported events and their source and
+review status. This importer currently covers UMass Amherst; other Five
+College sources are not yet integrated. These endpoints need
 `../supabase/migrations/20261121_event_withdraw_and_import.sql`.
 the users list takes ?role=attendee, organizer, admin or all and returns each
 users id, name, email, role, organizerStatus and joinedAt, newest first. an

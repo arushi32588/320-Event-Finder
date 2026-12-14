@@ -70,6 +70,7 @@ describe('GET /api/organizers/:id', () => {
     const { calls } = connect();
     await get('12');
     expect(calls.events).toContainEqual(['eq', ['approval_status', 'approved']]);
+    expect(calls.events).toContainEqual(['eq', ['is_published', true]]);
     expect(calls.events).toContainEqual(['or', ['organizer_profile_id.eq.12,submitted_by_user_id.eq.user-1']]);
     expect(calls.organizer_profiles).toContainEqual(['eq', ['verification_status', 'approved']]);
   });

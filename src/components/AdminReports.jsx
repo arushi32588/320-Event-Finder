@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../lib/api.js";
+import UnpublishEventDialog from "./UnpublishEventDialog.jsx";
 import "./AdminReports.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -19,6 +20,7 @@ export default function AdminReports() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [reviewing, setReviewing] = useState(null);
+  const [unpublishingEvent, setUnpublishingEvent] = useState(null);
 
   useEffect(() => {
     let current = true;
@@ -67,6 +69,16 @@ export default function AdminReports() {
     }
   }
 
+  function handleEventUnpublished(event) {
+    setReports((list) => list.map((report) => (
+      report.event.id === event.id
+        ? { ...report, event: { ...report.event, isPublished: false } }
+        : report
+    )));
+    setStatus(`Unpublished ${event.title}. Its report history was retained.`);
+    setUnpublishingEvent(null);
+  }
+
   return (
     <section className="ad-section ar-section">
       <h2 className="ad-section-title">Event Reports</h2>
@@ -105,9 +117,13 @@ export default function AdminReports() {
               <div className="ad-row-main">
                 <div className="ad-row-text">
                   <h3 className="ad-row-name">
-                    <Link to={`/events/${report.event.id}`}>
-                      {report.event.title}
-                    </Link>
+                    {report.event.isPublished === false ? (
+                      report.event.title
+                    ) : (
+                      <Link to={`/events/${report.event.id}`}>
+                        {report.event.title}
+                      </Link>
+                    )}
                   </h3>
                   <p className="ad-row-meta">
                     {report.category} · Reported by{" "}
@@ -139,10 +155,31 @@ export default function AdminReports() {
                     </button>
                   </div>
                 )}
+                <div className="ad-row-actions">
+                  {report.event.isPublished !== false ? (
+                    <button
+                      type="button"
+                      className="ad-reject"
+                      aria-label={`Unpublish event ${report.event.title}`}
+                      onClick={() => setUnpublishingEvent(report.event)}
+                    >
+                      Unpublish event
+                    </button>
+                  ) : (
+                    <p className="ar-status">Unpublished</p>
+                  )}
+                </div>
               </div>
             </article>
           ))}
         </div>
+      )}
+      {unpublishingEvent && (
+        <UnpublishEventDialog
+          event={unpublishingEvent}
+          onClose={() => setUnpublishingEvent(null)}
+          onUnpublished={handleEventUnpublished}
+        />
       )}
     </section>
   );

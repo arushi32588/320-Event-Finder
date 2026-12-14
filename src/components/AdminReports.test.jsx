@@ -11,7 +11,7 @@ const reports = [
     details: "Fake giveaway",
     status: "pending",
     submittedAt: "2026-11-30T12:00:00Z",
-    event: { id: "9", title: "Free Pizza" },
+    event: { id: "9", title: "Free Pizza", isPublished: true },
     reporter: { id: "user-2", name: "Sam Lee", email: "sam@umass.edu" },
   },
 ];
@@ -72,6 +72,24 @@ describe("AdminReports", () => {
     await user.selectOptions(screen.getByLabelText("Show reports"), "all");
     expect(await screen.findByRole("article")).toBeInTheDocument();
     expect(calls.at(-1).params.get("status")).toBe("all");
+  });
+
+  it("lets admins unpublish the reported event while retaining its reports", async () => {
+    const { callsTo } = show({
+      "DELETE /api/events/9": { unpublished: true },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Unpublish event Free Pizza" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Unpublish this event?" });
+    expect(within(dialog).getByText(/report history will remain available to admins/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Unpublish event" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Unpublished Free Pizza. Its report history was retained.",
+    );
+    expect(callsTo("DELETE", "/api/events/9")).toHaveLength(1);
+    expect(screen.getByText("Unpublished")).toBeInTheDocument();
+    expect(screen.getByRole("article")).toBeInTheDocument();
   });
 
   it("shows backend errors without sample reports", async () => {

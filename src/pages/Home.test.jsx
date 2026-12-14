@@ -132,6 +132,46 @@ describe("Home: page content", () => {
   });
 });
 
+describe("Home: event unpublishing", () => {
+  it("lets organizers unpublish only their own approved events", async () => {
+    const { callsTo } = mockApi({
+      ...loggedInRoutes({ role: "organizer" }),
+      ...routes({
+        "GET /api/me/events": { events: [{ id: "a", status: "approved" }] },
+        "DELETE /api/events/a": { unpublished: true },
+      }),
+    });
+    const user = userEvent.setup();
+    renderHome();
+
+    await user.click(await screen.findByRole("button", { name: "Unpublish Today Free Event" }));
+    expect(screen.queryByRole("button", { name: "Unpublish Midweek Paid Event" })).not.toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog", { name: "Unpublish this event?" });
+    await user.click(within(dialog).getByRole("button", { name: "Unpublish event" }));
+
+    expect(await screen.findByText("Unpublished Today Free Event.")).toBeInTheDocument();
+    expect(callsTo("DELETE", "/api/events/a")).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Today Free Event" })).not.toBeInTheDocument();
+  });
+
+  it("lets admins unpublish any approved event from Home", async () => {
+    const { callsTo } = mockApi({
+      ...loggedInRoutes({ role: "admin" }),
+      ...routes({ "DELETE /api/events/a": { unpublished: true } }),
+    });
+    const user = userEvent.setup();
+    renderHome();
+
+    await user.click(await screen.findByRole("button", { name: "Unpublish Today Free Event" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Unpublish this event?" });
+    expect(within(dialog).getByText(/report history will remain available to admins/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Unpublish event" }));
+
+    expect(await screen.findByText("Unpublished Today Free Event.")).toBeInTheDocument();
+    expect(callsTo("DELETE", "/api/events/a")).toHaveLength(1);
+  });
+});
+
 describe("Home: filters", () => {
   it("turns a chip on and off, asking the backend each time", async () => {
     const { callsTo } = mockApi(routes());

@@ -250,7 +250,9 @@ export default function Profile() {
                 events={lists.submitted}
                 renderExtra={(event) => (
                   <p className="pf-card-meta">
-                    {submissionStatus[event.status]}
+                    {event.status === "approved" && event.isPublished === false
+                      ? "Unpublished"
+                      : submissionStatus[event.status]}
                   </p>
                 )}
                 renderActions={(event) => (
