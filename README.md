@@ -35,7 +35,7 @@ If `npm install` fails with an error mentioning `edgesOut` (a known npm 10.9 bug
 ## 2. Set up the database
 
 1. In the Supabase dashboard, click **New project** and wait for it to be ready.
-2. Open **SQL Editor**. Run `supabase/schema.sql` first, then **every file in `supabase/migrations/` in filename order** (oldest first). Paste each file's contents, click **Run**, and check it says "Success" before moving on. Order matters, and no file can be skipped.
+2. Open **SQL Editor**. Paste the contents of [`supabase/setup.sql`](supabase/setup.sql) and click **Run** once. It includes `schema.sql` followed by every migration in filename order (oldest first). To rebuild this bundle after changing the schema or migrations, run `npm --prefix supabase run build:setup-sql`.
 3. Go to **Authentication → Sign In / Providers**, switch **Confirm email** off, and click **Save changes**. Otherwise new accounts must confirm by email, and Supabase's built-in email only sends about 2 emails per hour.
 
 ## 3. Configure the backend

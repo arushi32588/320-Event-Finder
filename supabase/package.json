@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:setup-sql": "node build-setup-sql.js",
     "test": "node --test"
   },
   "dependencies": {
