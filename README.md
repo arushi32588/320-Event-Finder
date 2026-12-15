@@ -2,25 +2,31 @@
 
 ![Event Finder homepage, with a "Find your next good time" headline, filters, and a grid of upcoming event cards](docs/images/homepage.png)
 
-Event Finder is a web app for finding local events. It has a React frontend (repository root), a Next.js API backend (`backend/`), and a Supabase database (`supabase/`). This guide gets it running on your computer so you can assess it.
+Event Finder is a web app that helps users find local events. Users can browse events, filter events, create accounts, and submit new events. Admins can review and approve the events.
+
+## Tech Stack
+
+- Frontend: React
+- Backend: Next.js
+- Database and Authentication: Supabase
 
 ## Requirements
 
-- **Node.js 20.19 or newer** (or 22.12 or newer). Check with `node --version`.
-- **npm** (comes with Node.js).
+- **Node.js 20.19 or newer** (or 22.12 or newer). [node.js](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)
+  - Use node --version to check your version.
+- **npm** (this usually comes with Node.js).
 - A free **Supabase** account at [supabase.com](https://supabase.com), for the database and user accounts.
 
-## 1. Install
+## 1. Installation
+
+Clone the repository and open the project folder:
 
 ```bash
 git clone https://github.com/arushi32588/320-Event-Finder.git
-```
-
-```bash
 cd 320-Event-Finder
 ```
 
-Install the frontend, then the backend:
+Install the frontend and then the backend dependecies:
 
 ```bash
 npm install
@@ -30,114 +36,136 @@ npm install
 npm --prefix backend install
 ```
 
-If `npm install` fails with an error mentioning `edgesOut` (a known npm 10.9 bug), run `npx -y npm@11 install` in that folder instead.
+## 2. Setting up the database
 
-## 2. Set up the database
+1. Go to the  [Supabase dashboard](https://supabase.com/dashboard)
+2. Create a New Organisation and then, create a new project.
+3. Open the **SQL Editor**
+4. Copy the contents of [`supabase/setup.sql`](supabase/setup.sql), paste it in, and click **Run** once.
+5. If Supabase asks whether to enable row-level security, turn it **on**.
+6. Go to **Authentication → Sign In / Providers**, disable **Confirm email** off for local testing and then click **Save changes**.
 
-1. In the Supabase dashboard, click **New project** and wait for it to be ready.
-2. Open **SQL Editor**. Paste the contents of [`supabase/setup.sql`](supabase/setup.sql) and click **Run** once. It includes `schema.sql` followed by every migration in filename order (oldest first). To rebuild this bundle after changing the schema or migrations, run `npm --prefix supabase run build:setup-sql`.
-3. Go to **Authentication → Sign In / Providers**, switch **Confirm email** off, and click **Save changes**. Otherwise new accounts must confirm by email, and Supabase's built-in email only sends about 2 emails per hour.
+NOTE: The `setup.sql` file contains everything needed to set up the database. You do not need to run the individual migration files.
 
-## 3. Configure the backend
+## 3. Environment Setup
 
-1. In the Supabase dashboard, copy:
-   - the **Project URL**: **Project Settings → Data API**
-   - the **publishable key** (starts with `sb_publishable_`): **Project Settings → API Keys**. On older dashboards both are under **Project Settings → API**, and the key is called `anon` `public`.
-2. Create the backend's settings file:
+From your Supabase project settings, copy the Project URL and the publishable (anon) key.
 
-   ```bash
-   cp backend/.env.example backend/.env.local
-   ```
+Run the following command from the project folder:
 
-3. Put the two values in `backend/.env.local`:
+```bash
+cp backend/.env.example backend/.env.local
+```
 
-   ```text
-   SUPABASE_URL=https://your-project-id.supabase.co
-   SUPABASE_ANON_KEY=sb_publishable_your-key
-   ```
+Open `backend/.env.local` and add your Supabase details:
 
-**Use only the publishable (anon) key.** Never use the secret or `service_role` key here, because it bypasses the database's access rules.
+```env
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_ANON_KEY=your-publishable-key
+```
 
-## 4. Run
+Make sure to use the publishable key and not the service role or secret key.
 
-The app needs **two terminals running at the same time**.
+## 4. Running the Application
 
-**Terminal 1: backend** (from `320-Event-Finder`):
+Open two terminals in the project folder. (320-Event-Finder)
+
+**Terminal 1: Backend**
 
 ```bash
 cd backend && npm run dev
 ```
 
-It runs on http://localhost:3000. Open http://localhost:3000/api/health to check: it should show `"supabase":"configured"`.
+The backend runs on -  http://localhost:3000. 
 
-**Terminal 2: frontend** (from `320-Event-Finder`):
+You can check the backend connection by opening -  http://localhost:3000/api/health
+
+**Terminal 2: Frontend**
 
 ```bash
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser. The frontend forwards all `/api` requests to the backend.
+Open **http://localhost:5173** in your browser to use the application.
 
-If port 3000 is already in use, start the backend with `npx next dev --port 3001` (in `backend/`), and the frontend with `API_PROXY_TARGET=http://localhost:3001 npm run dev`.
+NOTE - Keep both the terminals open while using teh application.
 
-## 5. Create accounts and content to assess
+## 5. Testing the Application
 
-1. **Sign up** in the app (**Log in → Create account**). Create two accounts: one to use as a regular user, and one to make an admin.
-2. **Make one account an admin**: in the Supabase **SQL Editor**, run this with that account's email, then log out and back in. An **Admin** link appears in the top bar.
+### Creating Accounts
 
-   ```sql
-   UPDATE public.users SET role = 'admin' WHERE email = 'admin-account@yourmail.com';
-   ```
+Create two accounts using the sign-up page. One will be used as a regular user and the other as an admin.
 
-3. **Add events.** A new database has none. Either:
-   - submit an event as the regular user (**Submit Event**), then approve it as the admin (**Admin → Event Approvals → Approve**), or
-   - run this in the SQL Editor for three sample events:
+### Creating an Admin
 
-   ```sql
-   INSERT INTO public.events
-     (title, description, location, start_time, end_time, price_cents, ages, accessibility, transportation, source, approval_status)
-   VALUES
-     ('Community Movie Night', 'Bring a blanket for a family-friendly film outdoors.', 'Town Common',
-      now() + interval '3 days', now() + interval '3 days 2 hours', 0, 'All ages', 'Wheelchair accessible', 'Bus / Walk / Parking', 'admin', 'approved'),
-     ('Jazz Evening', 'Local trio playing standards and originals.', 'The Drake',
-      now() + interval '6 days', now() + interval '6 days 3 hours', 1500, '21+', NULL, 'Walk / Parking', 'admin', 'approved'),
-     ('Winter Craft Workshop', 'Make ornaments and cards. All supplies included.', 'Public Library',
-      now() + interval '10 days', now() + interval '10 days 2 hours', 1000, 'All ages', 'Wheelchair accessible', 'Bus / Walk', 'admin', 'approved');
-   ```
+Open the Supabase SQL Editor and run:
 
-## 6. Test
+```sql
+UPDATE public.users
+SET role = 'admin'
+WHERE email = 'your-admin-email@example.com';
+```
 
-The frontend and backend tests use fake API and database clients, so they need no Supabase keys.
+Replace the email with the email address of your admin account. Log out and log back in to access the admin dashboard.
 
-Frontend tests (from `320-Event-Finder`):
+### Adding Events
+
+The database is initially empty. To add events:
+
+1. Log in as a regular user.
+2. Go to Submit Event and fill in the event details.
+3. Then, Log in using the admin account.
+4. Go to Admin → Event Approvals and approve the event.
+
+The approved event should now appear on the homepage.
+
+## 6. Running Tests
+
+Run the following commands from the main project folder. (from `320-Event-Finder`):
+
+**Frontend tests**
 
 ```bash
 npx vitest run
 ```
 
-Backend tests and type check:
+**Backend tests:**
 
 ```bash
 npm --prefix backend test
 ```
 
+**Backend type checking:**
+
 ```bash
 npm --prefix backend run typecheck
 ```
 
-**Optional database tests** run against a real Supabase project and create temporary users, so use a test project only. Create `supabase/.env` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, then run:
+These tests do not need a supabase connection.
+
+### Database Tests (Optional)
+
+Create a `supabase/.env` file containing `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 
 ```bash
 npm --prefix supabase install
-```
-
-```bash
 npm run test:schema
 ```
 
-## Good to know
+It is recommended to use a separate Supabase test project for these tests.
 
-- **Without Supabase keys**, the backend still runs with three built-in sample events, but sign-up, login and everything else that saves data is unavailable.
-- **Free Supabase projects pause** after about a week of inactivity. If the backend suddenly can't connect, open the project in the dashboard and click **Restore project**.
-- **Not yet connected:** the Organization page and the Admin **Imported Events** and **Reports** tabs show sample data, marked "Showing sample data…" on screen.
-- Every API endpoint is documented in [`backend/README.md`](backend/README.md).
+## 7. Troubleshooting
+
+- Without Supabase Credentials, the application will display sample events but users cannot create an account or save any kind of data.
+- If your Supabase project is paused, restore it from the Supabase dashboard.
+- If the database setup fails, make sure and check whether `supabase/setup.sql` ran successfully.
+- If port 3000 is already in use, start the backend with `npx next dev --port 3001` and the frontend with `API_PROXY_TARGET=http://localhost:3001 npm run dev`.
+
+## 8. Current Limitations
+
+- The app is built around Amherst / UMass events. Location is fixed in the UI, and there is no map-based search or other cities.
+- The Organization page, Imported Events tab, and Reports tab currently display sample data.
+
+## API Documentation
+
+The backend API documentation can be found in `backend/README.md`.
