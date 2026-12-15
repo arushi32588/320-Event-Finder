@@ -98,17 +98,17 @@ describe('Group chat', { skip }, () => {
     assert.equal(messages[0].sender_id, attendee.user.id);
     assert.equal(messages[0].body, 'Looking forward to this event!');
 
-    const stored = saved(
-      await db.from('messages')
-        .select()
-        .eq('id', messages[0].id)
-        .single()
+    const storedMessages = saved(
+      await attendee.client.rpc('event_chat_messages', {
+        p_event_id: event.id
+      })
     );
+    const stored = storedMessages.find((message) => String(message.id) === String(messages[0].id));
 
-    assert.equal(stored.conversation_id, conversation.id);
-    assert.equal(stored.sender_user_id, attendee.user.id);
+    assert.ok(stored);
+    assert.equal(stored.sender_id, attendee.user.id);
     assert.equal(stored.body, messages[0].body);
-    assert.ok(stored.created_at);
+    assert.ok(stored.sent_at);
   });
 
   test('allows the event organizer to send a message', async () => {
@@ -161,22 +161,21 @@ describe('Group chat', { skip }, () => {
 
   test('allows members to read persisted messages', async () => {
     const messages = saved(
-      await attendee.client.from('messages')
-        .select()
-        .eq('conversation_id', conversation.id)
+      await attendee.client.rpc('event_chat_messages', {
+        p_event_id: event.id
+      })
     );
 
     assert.ok(messages.length >= 2);
   });
 
   test('prevents outsiders from reading messages', async () => {
-    const messages = saved(
-      await outsider.client.from('messages')
-        .select()
-        .eq('conversation_id', conversation.id)
+    rejected(
+      await outsider.client.rpc('event_chat_messages', {
+        p_event_id: event.id
+      }),
+      'EF404'
     );
-
-    assert.equal(messages.length, 0);
   });
 
   test('prevents outsiders from reading conversations', async () => {
@@ -210,13 +209,12 @@ describe('Group chat', { skip }, () => {
         .single()
     );
 
-    const messages = saved(
-      await attendee.client.from('messages')
-        .select()
-        .eq('conversation_id', conversation.id)
+    rejected(
+      await attendee.client.rpc('event_chat_messages', {
+        p_event_id: event.id
+      }),
+      'EF404'
     );
-
-    assert.equal(messages.length, 0);
 
     rejected(
       await attendee.client.rpc('send_event_message', {
